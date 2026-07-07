@@ -61,3 +61,12 @@ that is not actually ready to publish.
 automatically. The default constructor lets `isOpen` and `closingDate` be set to *any* combination, including an
 invalid one like `isOpen: true` with a closing date in the past. The `expired` constructor guarantees `isOpen` is
 always `false` whenever a listing is created this way, so that invalid state can never happen.
+
+## OUTPUT
+JobListing(title: Junior Flutter Developer, company: Nova Digital, location: Bloemfontein, Free State, salary: R35 000 per month, employmentType: Full-time, isOpen: true, closingDate: 2026-07-22, canApply: true)
+JobListing(title: Backend Intern, company: Kopano Systems, location: Not specified, salary: Market-related, employmentType: Not specified, isOpen: true, closingDate: No closing date, canApply: true)
+JobListing(title: Sales Consultant, company: Retail Plus, location: Johannesburg, Gauteng, salary: Market-related, employmentType: Full-time, isOpen: false, closingDate: 2026-07-03, canApply: false)
+JobListing(title: Remote Customer Support Agent, company: CloudDesk, location: Remote, salary: Market-related, employmentType: Part-time, isOpen: false, closingDate: No closing date, canApply: false)
+
+canApply -> full: true, minimal: true, closed: false, remoteDraft: false
+displaySalary -> full: "R35 000 per month", minimal: "Market-related"
