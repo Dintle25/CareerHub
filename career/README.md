@@ -1,0 +1,63 @@
+# PART 1 — WRITTEN DECISIONS
+
+## Question 1 — Nullability decisions
+
+| Field         |  Decision    | Domain justification                                                                |
+|---------------|--------------|-------------------------------------------------------------------------------------|
+| title         | non-nullable | A company never posts a job with no name. Job seekers need a title to know what the job is.                                                                                                              |
+| company       | non-nullable | A listing always comes from one company account. It cannot exist without a company. |
+| location      | nullable     | A job can be fully remote, or the employer may not have picked a location yet while still  drafting.                                                                                                     |
+| salary        | nullable     | An employer may choose not to disclose salary, to keep room for negotiation or by company policy.                                                                                                      |
+| closingDate   | nullable     | Some jobs stay open until filled and never get a closing date.                      |
+| description   | nullable     | An employer may save a listing as a draft before writing the full description.      |
+| employmentType| nullable     | While drafting, the employer may not have decided yet between full-time, part-time, or contract.                                                                                                         |
+| isOpen        | non-nullable | A listing always has one clear current state: it is either open or not. There is no "unknown" state.                                                                                                     |
+
+### Most dangerous field to forget a null check on
+
+**Salary** is the most dangerous. If a developer forgets to check for null and just prints the number, an empty
+salary could show up as **"R0"** or **"R0 per month"** on screen. This tells the job seeker the job pays nothing,
+which is false and could stop someone applying for a real, paid job. A missing location or closing date just looks
+incomplete, but a wrong salary actively misleads the user about money.
+
+## Question 2 — The salary type decision
+
+**Chosen type: `double?`**
+
+A real backend stores salary as a number, not as text, because the database and any future feature (filtering jobs
+by salary range, sorting by highest pay, running salary statistics) all need to do math on it. A string like
+"R30 000 – R45 000 per month" cannot be sorted or compared correctly. So the CareerHub API will most likely return
+a plain number field (or `null`) for salary, not a pre-formatted sentence.
+
+On screen, the raw number is never shown as-is. The UI layer formats it at display time, for example turning
+`35000.0` into `"R35 000 per month"`. This keeps formatting (currency symbol, spacing, "per month" text) separate
+from the data itself, so it can change without touching the model.
+
+When a company marks a job as confidential, `salary` is simply `null`. The model does not need a separate flag for
+"confidential" — the app can just check `if (salary == null)` and show "Salary not disclosed" instead of a number.
+
+## Question 3 — Status representation
+
+**Chosen approach: `String status` field**
+
+**Main limitation:** a `String` gives no safety at all. Nothing stops a typo like `"Actve"` or a made-up value like
+`"Pending"` from being stored. The compiler cannot check that every possible status has been handled, so a bug can
+easily slip through untested.
+
+**Better tool (Week 2, Day 2): `enum`**
+
+An `enum` is better because the compiler only allows the exact values you define (`Active`, `Closed`, `Draft`,
+`Expired`), and a `switch` on an enum must handle every case, so a missing case is caught at compile time instead
+of causing a bug in production.
+
+## Question 4 — Named constructor justification
+
+**`JobListing.draft(...)`** — An employer starts filling in a new job posting and saves it before it is finished
+(no description yet, no closing date yet, not visible to job seekers). The default constructor cannot represent
+this safely, because it would force the employer to invent fake values just to satisfy required fields for a job
+that is not actually ready to publish.
+
+**`JobListing.expired(...)`** — When a job's closing date passes, the system needs to turn it into a closed listing
+automatically. The default constructor lets `isOpen` and `closingDate` be set to *any* combination, including an
+invalid one like `isOpen: true` with a closing date in the past. The `expired` constructor guarantees `isOpen` is
+always `false` whenever a listing is created this way, so that invalid state can never happen.
