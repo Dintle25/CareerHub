@@ -70,3 +70,23 @@ JobListing(title: Remote Customer Support Agent, company: CloudDesk, location: R
 
 canApply -> full: true, minimal: true, closed: false, remoteDraft: false
 displaySalary -> full: "R35 000 per month", minimal: "Market-related"
+
+## MANUAL VERIFICATION
+1. No salary → "Market-related": job 2 (Backend Intern) has salary: null, so displaySalary returns
+"Market-related" and that's exactly what the card prints — never "null".
+
+2. No closing date → no closing date line: job 2 has closingDate: null, so the
+if (job.closingDate != null) block never runs — no "Closes: " row appears at all.
+
+3. Closed job looks different: job 3 (Sales Consultant) has isOpen: false (via .expired), so
+canApply is false and the chip renders red and says "Closed", while the other cards show a green "Open" chip.
+
+4. Remote job's location renders correctly: job 4 has location: 'Remote', so the card shows 📍 Remote.
+
+5. Hot reload updates the card: because _jobs is a static hardcoded list and JobCard is a plain
+StatelessWidget that reads straight from the JobListing passed to it, changing isOpen: true to
+isOpen: false on job 1 in home_screen.dart and hitting hot reload should flip that card's chip to red/"Closed"
+without restarting the app, since hot reload re-runs build() with the new source but keeps the app's state.
+
+## Reason for color,  ColorScheme.fromSeed()
+I chose teal because it reads as trustworthy and calm rather than flashy, which fits a platform people use to make serious career decisions
