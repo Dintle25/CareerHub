@@ -7,7 +7,7 @@ class HomeScreen extends StatelessWidget {
 
   // Same four jobs from Part 2, reused here to prove JobCard handles every
   // case: full data, minimal data, a closed job, and a draft remote job.
-  static final List<JobListing> _jobs = [
+  List<JobListing> get _jobs => [
     JobListing(
       title: 'Junior Flutter Developer',
       company: 'Nova Digital',
