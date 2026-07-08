@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import '../models/job.dart';
+import 'job_status_badge.dart';
 
 /// Displays one job listing.
 ///
-/// Takes the whole JobListing instead of separate fields, so this widget
-/// can never get out of sync with the model, and passing a job around the
-/// app only ever means passing one object.
+/// Takes the whole [JobListing] instead of separate fields, so this widget
+/// can never get out of sync with the model.
 class JobCard extends StatelessWidget {
   final JobListing job;
 
@@ -13,9 +13,11 @@ class JobCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // canApply (not a hardcoded bool) drives the open/closed status shown
-    // on the card, so the visual always matches the model's business rule.
     final isOpen = job.canApply;
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final mutedStyle =
+        textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -24,66 +26,51 @@ class JobCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Title + status chip on one row, so status is visible at a
+            // Title + status badge on one row, so status is visible at a
             // glance while scanning a list of cards.
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(
-                    job.title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: Text(job.title, style: textTheme.titleMedium),
                 ),
-                _StatusChip(isOpen: isOpen),
+                JobStatusBadge(isOpen: isOpen),
               ],
             ),
             const SizedBox(height: 4),
             Text(
               job.company,
-              style: const TextStyle(fontSize: 15, color: Colors.black87),
+              style: textTheme.bodyMedium
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
 
             // Location - collection-if means a missing location produces no
             // widget at all, not a blank line or "N/A".
             if (job.location != null) ...[
               const SizedBox(height: 4),
-              Text(
-                '📍 ${job.location}',
-                style: const TextStyle(color: Colors.black54),
-              ),
+              Text(' ${job.location}', style: mutedStyle),
             ],
 
             // Employment type - same rule: absent means no line.
             if (job.employmentType != null) ...[
               const SizedBox(height: 4),
-              Text(
-                job.employmentType!,
-                style: const TextStyle(color: Colors.black54),
-              ),
+              Text(job.employmentType!, style: mutedStyle),
             ],
 
             const SizedBox(height: 8),
 
             // Salary always renders, but the widget never reads job.salary
-            // directly - displaySalary is the single source of truth for
-            // how salary looks on screen, confidential or not.
+            // directly - displaySalary decides between a formatted amount
+            // and "Market-related".
             Text(
               job.displaySalary,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
 
-            // Closing date - only rendered when one exists. No closing date
-            // means no "Closes: " line at all, not "Closes: null".
+            // Closing date - only rendered when one exists.
             if (job.closingDate != null) ...[
               const SizedBox(height: 4),
-              Text(
-                'Closes: ${_formatDate(job.closingDate!)}',
-                style: const TextStyle(fontSize: 12, color: Colors.black45),
-              ),
+              Text('Closes: ${_formatDate(job.closingDate!)}', style: mutedStyle),
             ],
           ],
         ),
@@ -96,33 +83,5 @@ class JobCard extends StatelessWidget {
     final m = date.month.toString().padLeft(2, '0');
     final d = date.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
-  }
-}
-
-/// Small coloured chip that shows "Open" or "Closed" at a glance, so a user
-/// can tell a card's status without reading the rest of the text.
-class _StatusChip extends StatelessWidget {
-  final bool isOpen;
-
-  const _StatusChip({required this.isOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: isOpen ? Colors.green.shade100 : Colors.red.shade100,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isOpen ? Colors.green : Colors.red),
-      ),
-      child: Text(
-        isOpen ? 'Open' : 'Closed',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: isOpen ? Colors.green.shade800 : Colors.red.shade800,
-        ),
-      ),
-    );
   }
 }
