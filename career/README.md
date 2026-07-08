@@ -141,3 +141,11 @@ All three are satisfied.
 
 **Cost of not extracting:** the chip markup would be copy-pasted everywhere, harder to update consistently, and
 harder to test without dragging in the rest of the card.
+
+## Screenshots
+<img width="1366" height="768" alt="Screenshot (198)" src="https://github.com/user-attachments/assets/1339ae51-eb4a-4f4e-88ec-5c3c1c55e0b2" />
+
+<img width="1366" height="768" alt="Screenshot (195)" src="https://github.com/user-attachments/assets/242f1e6d-9575-4ccb-bd0d-477d4fadd3aa" />
+
+<img width="1366" height="768" alt="Screenshot (196)" src="https://github.com/user-attachments/assets/177fe76f-a602-46cc-85fc-0ca5992d458c" />
+
