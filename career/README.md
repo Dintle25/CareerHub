@@ -90,3 +90,54 @@ without restarting the app, since hot reload re-runs build() with the new source
 
 ## Reason for color,  ColorScheme.fromSeed()
 I chose teal because it reads as trustworthy and calm rather than flashy, which fits a platform people use to make serious career decisions
+
+## 1.2 --------------------------------------------------------------------------------------------------------
+# Assignment 1.2 — Part 1: Written Decisions
+
+## Question 1 — Why the Column + ListView code crashes
+
+`Scaffold.body` gives its child a bounded height, so a `ListView` alone works fine there. But a `Column` gives its
+children **unbounded** height by default. `ListView` needs a real number to size its scroll area, so with infinite
+height it crashes.
+
+**Fix:** wrap the `ListView.builder` in **`Expanded`**, so the `Column` gives it the remaining bounded space.
+
+## Question 2 — The grid cell problem
+
+**2a. Card content**
+- Required: title, company, status chip, salary line
+- Conditional: location, employment type, closing date
+- Height: ~100px minimum, ~180px maximum
+
+**2b. `childAspectRatio`**
+At 600px wide with 2 columns, each cell ≈ 280px wide. I chose 160px tall (a bit above the minimum).
+`childAspectRatio = 280 ÷ 160 ≈ 1.75`
+
+**2c. Full card in a small cell**
+Content overflows — Flutter shows yellow/black stripes and may hide info like the closing date. Not acceptable.
+Better fix: limit text to `maxLines` + ellipsis, or use a staggered grid so each card keeps its natural height.
+
+## Question 3 — Dark mode breakage audit
+
+| Hardcoded colour | Used for | Replace with | Why |
+|---|---|---|---|
+| `Colors.black87` | company text | `colorScheme.onSurfaceVariant` | Secondary text on the card surface |
+| `Colors.black54` | location, employment type | `colorScheme.onSurfaceVariant` | Same — supporting text |
+| `Colors.black45` | closing date | `colorScheme.onSurfaceVariant` | Same — muted meta text |
+| `Colors.green.*` | Open chip | `colorScheme.tertiary*` | M3 has no "success" role; `tertiary` is the standard stand-in |
+| `Colors.red.*` | Closed chip | `colorScheme.error*` | "Closed" = unavailable, which is exactly what `error` represents |
+
+Title text and the `Card` background already use theme defaults, so they're fine.
+
+## Question 4 — The extraction decision
+
+**Chosen: the status chip (`_StatusChip`)**
+
+1. **Single responsibility** — "shows open/closed status"
+2. **Reused elsewhere** — likely needed on a job detail screen or employer view too
+3. **Testable alone** — only needs one `bool`
+
+All three are satisfied.
+
+**Cost of not extracting:** the chip markup would be copy-pasted everywhere, harder to update consistently, and
+harder to test without dragging in the rest of the card.
