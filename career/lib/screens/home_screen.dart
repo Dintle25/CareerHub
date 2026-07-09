@@ -5,7 +5,7 @@ import '../widgets/job_card.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  // Static final, per Assignment 1.2: built once, not on every rebuild.
+  // Static final, built once, not on every rebuild.
   // NOTE: because it's static final, editing a job here needs a hot RESTART
   // to show up, not just hot reload — that's expected with this pattern.
   static final List<JobListing> _jobs = [
@@ -39,22 +39,46 @@ class HomeScreen extends StatelessWidget {
     ),
   ];
 
+  // Shared by both the list and the grid, so the card-building logic only
+  // lives in one place regardless of which layout is active.
+  Widget _buildCard(BuildContext context, int index) {
+    return JobCard(job: _jobs[index]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('CareerHub')),
-      // Column instead of a lone ListView, so we can pin the filter chips
-      // above the list. Expanded is the Question 1 fix: it gives
-      // ListView.builder a bounded height instead of the infinite height
-      // a Column would otherwise pass down, which is what caused the crash.
       body: Column(
         children: [
-          _FilterChipRow(),
+          const _FilterChipRow(),
+          // LayoutBuilder wraps only the scrollable area below the chips —
+          // not the Scaffold, not the chip row — so only this part reacts
+          // to the available width.
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _jobs.length,
-              itemBuilder: (context, index) => JobCard(job: _jobs[index]),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth >= 600) {
+                  return GridView.builder(
+                    padding: const EdgeInsets.all(8),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      // From Question 2b: 280px wide / 160px tall cell.
+                      childAspectRatio: 1.75,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                    ),
+                    itemCount: _jobs.length,
+                    itemBuilder: _buildCard,
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: _jobs.length,
+                  itemBuilder: _buildCard,
+                );
+              },
             ),
           ),
         ],
@@ -63,7 +87,7 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-// Visual-only filter chips for now — no filtering logic yet
+// Visual-only filter chips for now — no filtering logic yet (that's Day 3).
 class _FilterChipRow extends StatelessWidget {
   const _FilterChipRow();
 

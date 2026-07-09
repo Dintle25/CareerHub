@@ -4,7 +4,7 @@ import 'job_status_badge.dart';
 
 /// Displays one job listing.
 ///
-/// Takes the whole [JobListing] instead of separate fields, so this widget
+/// Takes the whole JobListing instead of separate fields, so this widget
 /// can never get out of sync with the model.
 class JobCard extends StatelessWidget {
   final JobListing job;
