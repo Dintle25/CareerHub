@@ -149,3 +149,52 @@ harder to test without dragging in the rest of the card.
 
 <img width="1366" height="768" alt="Screenshot (196)" src="https://github.com/user-attachments/assets/177fe76f-a602-46cc-85fc-0ca5992d458c" />
 
+
+## 1.3-------------------------------------------------------------------------------------------------
+# Assignment 1.3 — Part 1: Written Decisions
+_Date: 2026-07-11_
+
+## Question 1 — `ref.watch` vs `ref.read`
+
+`ref.watch` tells Riverpod "rebuild this widget whenever this value changes." That's exactly what `build()` needs,
+so the UI stays in sync. `ref.read` just grabs the current value once, with no rebuild link — that's what a
+callback like `onSelected` needs, because it only runs once when tapped, it doesn't need to "watch" anything.
+
+If you use `ref.read` inside `build()`, the widget reads the value once and never updates again — the UI looks
+frozen even after the state changes. If you use `ref.watch` inside a callback, Riverpod throws an error, because
+`watch` is only allowed while building.
+
+## Question 2 — Picking the right provider
+
+- **Full job list (async, with delay):** `FutureProvider` — it loads once and returns a `Future`, which is exactly
+  what this provider type is for.
+- **Selected filter label:** `StateProvider<String>` — it's one simple value that changes when a chip is tapped.
+- **Filtered list:** a plain `Provider` — it's just calculated from the other two, so it doesn't need its own state.
+
+**If someone stores the filtered list in its own `StateProvider` and updates it manually:** that's a
+**stale-state (sync) bug**. Example in CareerHub: the jobs finish loading from the network, but the developer
+forgot to also refresh the filtered list in that code path — so the user taps "Remote" and still sees old or wrong
+results until something else happens to trigger a manual update.
+
+## Question 3 — `AsyncValue` and the UI
+
+- **Loading:** show a spinner — tells the user something is happening, instead of a blank screen.
+- **Error:** show an error message (with a retry option) — tells the user what went wrong, instead of failing
+  silently.
+- **Data:** show the job list.
+
+**Fourth check inside the data case:** whether the list is **empty**. If you forget it, the user just sees a blank
+screen and thinks the app is broken. Fix: check `if (list.isEmpty)` and show a friendly "No jobs found" message
+instead.
+
+## Question 4 — What the existing test will break
+
+**Failure 1 — caused by `ConsumerWidget`:** the test pumps `HomeScreen` without a `ProviderScope`. Once
+`HomeScreen` becomes a `ConsumerWidget`, Riverpod needs a `ProviderScope` above it or the test crashes with
+"no ProviderScope found." **Fix:** wrap the widget under test in `ProviderScope(child: MaterialApp(home:
+HomeScreen()))`.
+
+**Failure 2 — caused by async loading:** the test checks for job cards right after `pump()`, but the jobs provider
+returns a `Future`, so the first frame is still in the loading state — no cards exist yet. **Fix:** call
+`await tester.pumpAndSettle()` after pumping, so the fake async clock runs forward until the `Future` resolves
+before the test checks anything.
