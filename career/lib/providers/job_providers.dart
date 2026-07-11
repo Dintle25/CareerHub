@@ -1,11 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/job.dart';
 
-// Loads the job list. The 1-second delay simulates a real network call, so
+enum SortOrder { aToZ, zToA }
+
+// Toggle this on to make jobsProvider throw instead of returning data -
+// lets the error branch be triggered on demand (Stretch B) instead of only
+// existing in theory.
+final shouldFailProvider = StateProvider<bool>((ref) => false);
+
+// Loads the job list. The 1.5-second delay simulates a real network call, so
 // the user sees a loading state before the list appears - this data no
 // longer lives on HomeScreen, it lives here.
 final jobsProvider = FutureProvider<List<JobListing>>((ref) async {
   await Future.delayed(const Duration(milliseconds: 1500));
+
+  if (ref.watch(shouldFailProvider)) {
+    throw Exception('Simulated network failure');
+  }
 
   return [
     JobListing(
@@ -40,25 +51,45 @@ final jobsProvider = FutureProvider<List<JobListing>>((ref) async {
 });
 
 // The currently selected filter chip label. 'All' means no filtering.
-// A simple single value that changes on tap - exactly what StateProvider
-// is for.
 final selectedFilterProvider = StateProvider<String>((ref) => 'All');
 
-// Derived from the two providers above - never stored or updated by hand,
-// so it can never go out of sync with the jobs list or the selected filter.
-// Stays an AsyncValue so loading/error states pass through untouched, and
-// only the loaded data gets filtered.
-final filteredJobsProvider = Provider<AsyncValue<List<JobListing>>>((ref) {
+// Title sort order. A second, independent StateProvider - it knows nothing
+// about the filter or the jobs list.
+final sortOrderProvider = StateProvider<SortOrder>((ref) => SortOrder.aToZ);
+
+// Search box text, matched against job titles.
+final searchQueryProvider = StateProvider<String>((ref) => '');
+
+// The single provider HomeScreen actually watches for list content. It
+// combines jobs, filter, search, and sort - HomeScreen has no idea any of
+// these individual pieces exist, only that this one value can be loading,
+// an error, or a ready list.
+final visibleJobsProvider = Provider<AsyncValue<List<JobListing>>>((ref) {
   final jobsAsync = ref.watch(jobsProvider);
   final filter = ref.watch(selectedFilterProvider);
+  final sortOrder = ref.watch(sortOrderProvider);
+  final query = ref.watch(searchQueryProvider).trim().toLowerCase();
 
   return jobsAsync.whenData((jobs) {
-    if (filter == 'All') return jobs;
-
     // Matches against real Job fields: employmentType for 'Full-time',
     // location for 'Remote'.
-    return jobs
-        .where((job) => job.employmentType == filter || job.location == filter)
-        .toList();
+    var result = filter == 'All'
+        ? jobs
+        : jobs
+            .where((job) =>
+                job.employmentType == filter || job.location == filter)
+            .toList();
+
+    if (query.isNotEmpty) {
+      result =
+          result.where((job) => job.title.toLowerCase().contains(query)).toList();
+    }
+
+    final sorted = [...result];
+    sorted.sort((a, b) => sortOrder == SortOrder.aToZ
+        ? a.title.compareTo(b.title)
+        : b.title.compareTo(a.title));
+
+    return sorted;
   });
 });

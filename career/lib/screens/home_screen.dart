@@ -4,8 +4,34 @@ import '../models/job.dart';
 import '../providers/job_providers.dart';
 import '../widgets/job_card.dart';
 
-class HomeScreen extends ConsumerWidget {
+// ConsumerStatefulWidget instead of ConsumerWidget: the search TextField
+// needs a TextEditingController, and controllers have a lifecycle (create
+// once in initState, dispose in dispose) - that lifecycle needs State.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  late final TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    // read, not watch: grab the current value once to seed the controller.
+    // This widget doesn't need to rebuild just because the query changes -
+    // the controller already displays whatever the user typed.
+    _searchController =
+        TextEditingController(text: ref.read(searchQueryProvider));
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   // Shared by both the list and the grid, so the card-building logic only
   // lives in one place regardless of which layout is active.
@@ -14,22 +40,60 @@ class HomeScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // watch, not read: build() must rebuild whenever the filtered result
-    // changes, whether that's from new data or a new filter selection.
-    final filteredJobsAsync = ref.watch(filteredJobsProvider);
+  Widget build(BuildContext context) {
+    // HomeScreen watches exactly ONE provider for its list content. It has
+    // no idea filtering, sorting, or search even exist - that's all inside
+    // visibleJobsProvider.
+    final visibleJobsAsync = ref.watch(visibleJobsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('CareerHub')),
+      appBar: AppBar(
+        title: const Text('CareerHub'),
+        actions: [
+          // Stretch B: lets us trigger the error branch on demand instead
+          // of it only existing in theory.
+          IconButton(
+            tooltip: 'Simulate a load failure',
+            icon: const Icon(Icons.bug_report_outlined),
+            onPressed: () {
+              ref.read(shouldFailProvider.notifier).state = true;
+              ref.invalidate(jobsProvider);
+            },
+          ),
+        ],
+      ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                hintText: 'Search job titles...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (value) {
+                // read inside a callback: a one-off write, not a
+                // subscription.
+                ref.read(searchQueryProvider.notifier).state = value;
+              },
+            ),
+          ),
           const _FilterChipRow(),
+          const _SortToggle(),
           Expanded(
-            child: filteredJobsAsync.when(
+            child: visibleJobsAsync.when(
               loading: () =>
                   const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) => _ErrorState(
-                onRetry: () => ref.invalidate(jobsProvider),
+                onRetry: () {
+                  // Recovery: clear the simulated failure, then reload, so
+                  // retrying genuinely succeeds instead of failing forever.
+                  ref.read(shouldFailProvider.notifier).state = false;
+                  ref.invalidate(jobsProvider);
+                },
               ),
               data: (jobs) {
                 if (jobs.isEmpty) {
@@ -119,8 +183,8 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-// Filter chips read/watch the provider directly, so selection state lives
-// in Riverpod, not in local widget state.
+// Filter chips read/watch selectedFilterProvider directly - this widget
+// has no idea sorting or search exist either.
 class _FilterOption {
   final String label;
   final IconData icon;
@@ -138,7 +202,6 @@ class _FilterChipRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // watch: this row must rebuild to show which chip is selected.
     final selected = ref.watch(selectedFilterProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -160,9 +223,6 @@ class _FilterChipRow extends ConsumerWidget {
                 ),
                 label: Text(filter.label),
                 selected: selected == filter.label,
-                // Coral accent (tertiaryContainer) for the selected chip -
-                // a deliberate use of the app's accent colour on the one
-                // interactive choice the user is actively making.
                 selectedColor: colorScheme.tertiaryContainer,
                 labelStyle: TextStyle(
                   color: selected == filter.label
@@ -170,13 +230,55 @@ class _FilterChipRow extends ConsumerWidget {
                       : colorScheme.onSurface,
                 ),
                 onSelected: (_) {
-                  // read: a one-off write inside a callback, not a
-                  // subscription.
                   ref.read(selectedFilterProvider.notifier).state =
                       filter.label;
                 },
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+// Sort toggle - its own ConsumerWidget, watches only sortOrderProvider.
+// Adding this required zero changes to HomeScreen's build() or its
+// ref.watch call.
+class _SortToggle extends ConsumerWidget {
+  const _SortToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sortOrder = ref.watch(sortOrderProvider);
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Row(
+        children: [
+          Icon(Icons.sort, size: 16, color: colorScheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text(
+            'Sort:',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(width: 8),
+          ChoiceChip(
+            label: const Text('A-Z'),
+            selected: sortOrder == SortOrder.aToZ,
+            onSelected: (_) =>
+                ref.read(sortOrderProvider.notifier).state = SortOrder.aToZ,
+          ),
+          const SizedBox(width: 8),
+          ChoiceChip(
+            label: const Text('Z-A'),
+            selected: sortOrder == SortOrder.zToA,
+            onSelected: (_) =>
+                ref.read(sortOrderProvider.notifier).state = SortOrder.zToA,
+          ),
         ],
       ),
     );
