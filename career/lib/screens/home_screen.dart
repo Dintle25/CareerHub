@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../models/job.dart';
 import '../providers/job_providers.dart';
 import '../widgets/job_card.dart';
@@ -36,7 +37,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   // Shared by both the list and the grid, so the card-building logic only
   // lives in one place regardless of which layout is active.
   Widget _buildCard(BuildContext context, List<JobListing> jobs, int index) {
-    return JobCard(job: jobs[index]);
+    final job = jobs[index];
+    return GestureDetector(
+      // job.id, never `index` - the index only means something relative to
+      // whatever filter/sort/search is currently active, and would point
+      // at a different job the moment either of those changes.
+      onTap: () => context.push('/jobs/${job.id}'),
+      child: JobCard(job: job),
+    );
   }
 
   @override

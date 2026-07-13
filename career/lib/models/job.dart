@@ -6,6 +6,10 @@
 //   missing (drafts, undecided location, undisclosed salary, no deadline),
 //   so nullable.
 class JobListing {
+  // Stable identity for this job - used as the URL parameter (e.g.
+  // /jobs/3). Never the list index or the title: both of those can point
+  // to a different job once the list is filtered, sorted, or searched.
+  final int id;
   final String title;
   final String company;
   final String? location;
@@ -18,6 +22,7 @@ class JobListing {
   // Default constructor: used when every field is already known and decided
   // (a normal, fully published listing).
   JobListing({
+    required this.id,
     required this.title,
     required this.company,
     required this.isOpen,
@@ -36,6 +41,7 @@ class JobListing {
   // force isOpen/salary/closingDate to be filled with fake values just to
   // satisfy the constructor call.
   JobListing.draft({
+    required this.id,
     required this.title,
     required this.company,
     this.location,
@@ -52,6 +58,7 @@ class JobListing {
   // way, so you can never accidentally end up with isOpen: true and a
   // closing date in the past (a state the default constructor would allow).
   JobListing.expired({
+    required this.id,
     required this.title,
     required this.company,
     required this.closingDate,

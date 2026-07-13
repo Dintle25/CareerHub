@@ -6,24 +6,26 @@ import 'package:career/main.dart';
 
 void main() {
   testWidgets(
-    'HomeScreen shows a loading spinner, then all job cards, '
-    'status badges, and filter chips',
+    'App shows a loading spinner, then job cards, filter chips, and the '
+    'NavigationBar destinations',
     (WidgetTester tester) async {
-      // Fix 1 (ConsumerWidget): HomeScreen now needs a ProviderScope above
-      // it, or Riverpod throws "no ProviderScope found".
+      // Fix 1 (ConsumerWidget / router): still needs a ProviderScope above
+      // the app. MaterialApp.router now resolves the initial route through
+      // GoRouter before HomeScreen mounts, but for a simple path like
+      // '/jobs' with no redirects that resolution happens synchronously
+      // within this same pump, so the spinner still appears right away.
       await tester.pumpWidget(
         const ProviderScope(child: CareerHubApp()),
       );
 
-      // Right after the first pump, jobsProvider is still loading.
+      // Spinner appears immediately: the router has already resolved to
+      // /jobs and mounted HomeScreen, but jobsProvider is still loading.
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      // Fix 2 (async loading): the old test checked for cards immediately.
-      // Now we must let the simulated delay finish before asserting on
-      // data, or the cards genuinely don't exist yet.
+      // Fix 2 (async loading): let the simulated delay finish.
       await tester.pumpAndSettle();
 
-      // Spinner should be gone once the data has loaded.
+      // Spinner is gone once the data has loaded.
       expect(find.byType(CircularProgressIndicator), findsNothing);
 
       // All four jobs render as cards, found by title.
@@ -41,6 +43,15 @@ void main() {
       expect(find.widgetWithText(ChoiceChip, 'All'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Remote'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Full-time'), findsOneWidget);
+
+      // NavigationBar destinations - new text in the tree since the
+      // router/shell was added. Checked for a label collision against
+      // every assertion above first: no existing assertion uses the exact
+      // text "Jobs" or "Saved" (the "Remote" job title and "Remote" chip
+      // are both longer/different strings), so no findsNWidgets counts
+      // above needed to change.
+      expect(find.text('Jobs'), findsOneWidget);
+      expect(find.text('Saved'), findsOneWidget);
     },
   );
 }

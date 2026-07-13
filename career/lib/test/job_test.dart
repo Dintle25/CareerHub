@@ -4,12 +4,13 @@ import 'package:career/models/job.dart';
 void main() {
   group('JobListing.canApply', () {
     test('true when open and no closing date', () {
-      final job = JobListing(title: 'A', company: 'B', isOpen: true);
+      final job = JobListing(id: 1, title: 'A', company: 'B', isOpen: true);
       expect(job.canApply, isTrue);
     });
 
     test('true when open and closing date is in the future', () {
       final job = JobListing(
+        id: 1,
         title: 'A',
         company: 'B',
         isOpen: true,
@@ -19,12 +20,13 @@ void main() {
     });
 
     test('false when closed', () {
-      final job = JobListing(title: 'A', company: 'B', isOpen: false);
+      final job = JobListing(id: 1, title: 'A', company: 'B', isOpen: false);
       expect(job.canApply, isFalse);
     });
 
     test('false when open but closing date has passed', () {
       final job = JobListing(
+        id: 1,
         title: 'A',
         company: 'B',
         isOpen: true,
@@ -37,19 +39,19 @@ void main() {
   group('JobListing.displaySalary', () {
     test('formats a present salary', () {
       final job =
-          JobListing(title: 'A', company: 'B', isOpen: true, salary: 35000.0);
+          JobListing(id: 1, title: 'A', company: 'B', isOpen: true, salary: 35000.0);
       expect(job.displaySalary, 'R35 000 per month');
     });
 
     test('shows Market-related when salary is absent', () {
-      final job = JobListing(title: 'A', company: 'B', isOpen: true);
+      final job = JobListing(id: 1, title: 'A', company: 'B', isOpen: true);
       expect(job.displaySalary, 'Market-related');
     });
   });
 
   group('named constructors', () {
     test('.draft() creates a closed, salary-free job', () {
-      final job = JobListing.draft(title: 'A', company: 'B');
+      final job = JobListing.draft(id: 1, title: 'A', company: 'B');
       expect(job.isOpen, isFalse);
       expect(job.salary, isNull);
       expect(job.closingDate, isNull);
@@ -57,6 +59,7 @@ void main() {
 
     test('.expired() always creates a closed job', () {
       final job = JobListing.expired(
+        id: 1,
         title: 'A',
         company: 'B',
         closingDate: DateTime.now().subtract(const Duration(days: 1)),

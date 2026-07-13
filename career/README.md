@@ -198,3 +198,74 @@ HomeScreen()))`.
 returns a `Future`, so the first frame is still in the loading state — no cards exist yet. **Fix:** call
 `await tester.pumpAndSettle()` after pumping, so the fake async clock runs forward until the `Future` resolves
 before the test checks anything.
+
+## 1.4---------------------------------------------------------------------------------------------------------------------------------------------
+# Assignment 1.4 — Part 1: Written Decisions
+_Date: 2026-07-13_
+
+## Question 1 — Route tree
+
+| Path        |     Screen | Inside or outside the shell                                   |
+|-------------|------------|---------------------------------------------------------------|
+| `/jobs`     | Job list   | Inside (tab 1, NavigationBar visible)                         |
+| `/saved`    | Saved jobs | Inside (tab 2, NavigationBar visible)                         |
+| `/profile`  | Profile    | Inside (tab 3, NavigationBar visible)                         |
+| `/jobs/:id` | Job detail | Outside (full screen, no NavigationBar), nested under `/jobs` |
+
+**Is job detail inside or outside the shell?** Outside — full screen, no NavigationBar.
+
+**Why:** reading a job and deciding to apply is one focused task. Showing the bottom tabs would tempt the user to
+jump to another tab mid-read and lose their place. **Real app example:** Indeed's app does the same thing — tapping
+a job opens a full-screen detail page with just a back arrow, no bottom tabs, until you go back to the list.
+
+**URL when the app first opens:** `/jobs`
+**URL when reading the third job's detail:** `/jobs/3`
+
+**Back button from the detail screen:** pops back to `/jobs`, and the list keeps its scroll position and filter,
+since the list screen was never destroyed — the detail was just pushed on top of it.
+
+**Back button after opening `/jobs/3` directly from a notification:** it should land on `/jobs` (the list), not
+close the app. My route tree supports this because `/jobs/:id` is nested under `/jobs`, so GoRouter builds the
+list screen underneath automatically, even on a direct deep link — there's always something to go back to.
+
+## Question 2 — `context.go` vs `context.push`
+
+a) **Tap a job card → detail slides in:** `context.push()`. The user expects back to return to exactly where they
+   were on the list.
+
+b) **Tap the "Saved" tab:** `context.go()`. Switching tabs should replace the current location, not stack up —
+   back shouldn't need several taps just to undo tab switches.
+
+c) **"Log Out" button:** `context.go()` to the login screen. This replaces the whole stack, so back can never
+   return to authenticated screens after logging out.
+
+d) **"Browse Similar Roles" button:** `context.go()` to the filtered jobs list.
+   **The wrong choice would be `context.push()`.** If the user taps "Browse Similar Roles" from several different
+   job details in a row, each tap would push another full list screen on top of the last one. Back would then take
+   many presses to actually leave, and the same list screen would appear stacked multiple times.
+
+## Question 3 — Why IDs, not list index, in the URL
+
+Using list position as the URL breaks because the same index can point to a different job depending on the
+current filter or sort.
+
+**Scenario 1 (Assignment 1.3 filters):** with "Remote" selected, index `2` is the CloudDesk job. Switch to "All",
+and index `2` is now a different job.
+
+**Scenario 2 (sorting):** sorted A–Z, index `0` is "Backend Intern". Switch to Z–A, index `0` is now a different
+job — same URL, different job.
+
+**Notification scenario:** a position-based URL only works if the filter, sort, search, and job list are exactly
+the same both when the notification was sent and whenever it's tapped — possibly days later, maybe after a
+restart. That can't be guaranteed, since the user can change filters anytime and the job list can change on the
+server. A real `id` doesn't have this problem — it always points to the same job.
+
+## Question 4 — What the test will break, and why
+
+**`MaterialApp` → `MaterialApp.router`:** the screen is now built through GoRouter's `Router`/`Navigator` layers
+first, so it isn't ready on the very first pump — the test needs an extra `pumpAndSettle()` for the router to
+resolve the route before the real screen mounts.
+
+**Where does the test land?** With `initialLocation: '/jobs'`, it starts on the jobs list — which still matches
+what the test expects. It just needs `pumpAndSettle()` to cover two async steps now instead of one: the router
+resolving, and the jobs provider's loading delay. No change to what the test expects, just one more settle.

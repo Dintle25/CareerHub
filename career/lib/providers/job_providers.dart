@@ -20,6 +20,7 @@ final jobsProvider = FutureProvider<List<JobListing>>((ref) async {
 
   return [
     JobListing(
+      id: 1,
       title: 'Junior Flutter Developer',
       company: 'Nova Digital',
       location: 'Bloemfontein, Free State',
@@ -30,11 +31,13 @@ final jobsProvider = FutureProvider<List<JobListing>>((ref) async {
       description: 'Build and maintain our Flutter mobile app.',
     ),
     JobListing(
+      id: 2,
       title: 'Backend Intern',
       company: 'Kopano Systems',
       isOpen: true,
     ),
     JobListing.expired(
+      id: 3,
       title: 'Sales Consultant',
       company: 'Retail Plus',
       closingDate: DateTime.now().subtract(const Duration(days: 5)),
@@ -42,6 +45,7 @@ final jobsProvider = FutureProvider<List<JobListing>>((ref) async {
       employmentType: 'Full-time',
     ),
     JobListing.draft(
+      id: 4,
       title: 'Remote Customer Support Agent',
       company: 'CloudDesk',
       location: 'Remote',

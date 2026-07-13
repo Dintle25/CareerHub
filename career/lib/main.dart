@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'screens/home_screen.dart';
+import 'router/app_router.dart';
 
 void main() {
   runApp(const ProviderScope(child: CareerHubApp()));
@@ -38,7 +38,7 @@ class CareerHubApp extends StatelessWidget {
     final lightScheme = _buildScheme(Brightness.light);
     final darkScheme = _buildScheme(Brightness.dark);
 
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'CareerHub',
       theme: ThemeData(
         colorScheme: lightScheme,
@@ -60,7 +60,7 @@ class CareerHubApp extends StatelessWidget {
         ),
       ),
       themeMode: ThemeMode.system,
-      home: const HomeScreen(),
+      routerConfig: appRouter,
     );
   }
 }
