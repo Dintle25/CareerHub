@@ -272,7 +272,6 @@ resolving, and the jobs provider's loading delay. No change to what the test exp
 
 <img width="1366" height="768" alt="Screenshot (201)" src="https://github.com/user-attachments/assets/10497cd1-7110-4782-b434-82c5aac35073" />
 <img width="1366" height="768" alt="Screenshot (200)" src="https://github.com/user-attachments/assets/9683756c-f9c7-4651-856e-703b30afc359" />
-<img width="1366" height="768" alt="Screenshot (199)" src="https://github.com/user-attachments/assets/171c5bbb-f087-4c22-b625-8bfe4af4265b" />
 <img width="1366" height="768" alt="Screenshot (204)" src="https://github.com/user-attachments/assets/fbab1031-8c68-4333-aa08-1d33e7b24bae" />
 <img width="1366" height="768" alt="Screenshot (203)" src="https://github.com/user-attachments/assets/2501bf23-a2c4-40c4-ad73-121aeede28fa" />
 <img width="1366" height="768" alt="Screenshot (202)" src="https://github.com/user-attachments/assets/aa2753f2-be03-4894-bef8-66baa8e317bc" />
