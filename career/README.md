@@ -270,6 +270,15 @@ resolve the route before the real screen mounts.
 what the test expects. It just needs `pumpAndSettle()` to cover two async steps now instead of one: the router
 resolving, and the jobs provider's loading delay. No change to what the test expects, just one more settle.
 
+<img width="1366" height="768" alt="Screenshot (201)" src="https://github.com/user-attachments/assets/10497cd1-7110-4782-b434-82c5aac35073" />
+<img width="1366" height="768" alt="Screenshot (200)" src="https://github.com/user-attachments/assets/9683756c-f9c7-4651-856e-703b30afc359" />
+<img width="1366" height="768" alt="Screenshot (199)" src="https://github.com/user-attachments/assets/171c5bbb-f087-4c22-b625-8bfe4af4265b" />
+<img width="1366" height="768" alt="Screenshot (204)" src="https://github.com/user-attachments/assets/fbab1031-8c68-4333-aa08-1d33e7b24bae" />
+<img width="1366" height="768" alt="Screenshot (203)" src="https://github.com/user-attachments/assets/2501bf23-a2c4-40c4-ad73-121aeede28fa" />
+<img width="1366" height="768" alt="Screenshot (202)" src="https://github.com/user-attachments/assets/aa2753f2-be03-4894-bef8-66baa8e317bc" />
+
+
+
 ## 2.1--------------------------------------------------------------------------------------------------------------------------------------
 # Assignment 2.1 — Part 1: Written Decisions
 _Date: 2026-07-14_
@@ -377,3 +386,8 @@ controlled provider state.
    Dio, fake JSON matching the real `Job`/`Company` shape).
 2. Whether `JobDto.fromJson()` maps every field correctly, including the nested `company` object and nulls —
    covered by a plain unit test on the DTO itself, no widgets involved.
+
+ <img width="1366" height="768" alt="Screenshot (208)" src="https://github.com/user-attachments/assets/128e70e3-1b5b-4fa8-950e-285a6c08d3c0" />
+<img width="1366" height="768" alt="Screenshot (207)" src="https://github.com/user-attachments/assets/a2c2d070-afba-4533-bf3f-d3c45f0aa619" />
+<img width="1366" height="768" alt="Screenshot (206)" src="https://github.com/user-attachments/assets/cdaf6f7b-a299-4fb2-b71f-1206349886be" />
+  
