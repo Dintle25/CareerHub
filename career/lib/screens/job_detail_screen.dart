@@ -2,29 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../models/job.dart';
-import '../providers/job_providers.dart';
+import '../providers/jobs_notifier.dart';
 import '../widgets/job_status_badge.dart';
 
 class JobDetailScreen extends ConsumerWidget {
-  final int jobId;
+  final String jobId;
 
   const JobDetailScreen({super.key, required this.jobId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Watch the raw jobsProvider, NOT visibleJobsProvider: this screen must
-    // be able to show a job even if the current filter/search/sort would
-    // have hidden it from the list. The URL is a direct reference to one
-    // specific job - it shouldn't depend on whatever the list happens to
-    // be showing right now.
-    final jobsAsync = ref.watch(jobsProvider);
+    // Watch the raw jobsNotifierProvider, NOT visibleJobsProvider: this
+    // screen must be able to show a job even if the current
+    // filter/search/sort would have hidden it from the list. The URL is a
+    // direct reference to one specific job - it shouldn't depend on
+    // whatever the list happens to be showing right now.
+    final jobsAsync = ref.watch(jobsNotifierProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Job Details')),
       body: jobsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => _ErrorState(
-          onRetry: () => ref.invalidate(jobsProvider),
+          onRetry: () => ref.invalidate(jobsNotifierProvider),
         ),
         data: (jobs) {
           final matches = jobs.where((job) => job.id == jobId);

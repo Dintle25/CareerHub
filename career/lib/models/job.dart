@@ -5,11 +5,16 @@
 // - location, salary, employmentType, closingDate, description: may be
 //   missing (drafts, undecided location, undisclosed salary, no deadline),
 //   so nullable.
+import 'package:career/data/job_dto.dart';
+
 class JobListing {
   // Stable identity for this job - used as the URL parameter (e.g.
   // /jobs/3). Never the list index or the title: both of those can point
   // to a different job once the list is filtered, sorted, or searched.
-  final int id;
+  //
+  // String, not int: the real CareerHub API's Job.Id is a C# Guid, which
+  // arrives over JSON as a string - not a number.
+  final String id;
   final String title;
   final String company;
   final String? location;
@@ -68,6 +73,30 @@ class JobListing {
     this.description,
   }) : isOpen = false;
 
+  // Translation layer between the API's shape and this model's shape.
+  // The DTO side uses the API's names (isActive, salaryMin/salaryMax, a
+  // nested company object). This side uses the names chosen for readable
+  // UI code (isOpen, a single salary, a flat company string). Everywhere
+  // else in the app only ever sees this side.
+  factory JobListing.fromDto(JobDto dto) {
+    return JobListing(
+      id: dto.id,
+      title: dto.title,
+      company: dto.company,
+      location: dto.location,
+      // Our model only stores one salary number, but the API gives a
+      // min/max range (and its own pre-formatted salaryDisplay string).
+      // Using the minimum as a conservative single figure for now -
+      // dto.salaryMax and dto.salaryDisplay are still available on the
+      // DTO if we later want to show the full range instead.
+      salary: dto.salaryMin,
+      employmentType: _employmentTypeLabel(dto.type),
+      isOpen: dto.isActive,
+      closingDate: dto.closingDate,
+      description: dto.description,
+    );
+  }
+
   // A job seeker can only apply if the listing is currently open AND
   // (it has no closing date, or that date has not passed yet).
   // This logic lives here, not in a widget, because "can this be applied
@@ -119,5 +148,22 @@ class JobListing {
         'closingDate: ${closingDate != null ? _formatDate(closingDate!) : 'No closing date'}, '
         'canApply: $canApply'
         ')';
+  }
+}
+
+// Confirmed against a real API response: the C# JobType enum serializes
+// as its member name (e.g. "FullTime"), not a number.
+String _employmentTypeLabel(String type) {
+  switch (type) {
+    case 'FullTime':
+      return 'Full-time';
+    case 'PartTime':
+      return 'Part-time';
+    case 'Contract':
+      return 'Contract';
+    case 'Internship':
+      return 'Internship';
+    default:
+      return type;
   }
 }

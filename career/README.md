@@ -269,3 +269,111 @@ resolve the route before the real screen mounts.
 **Where does the test land?** With `initialLocation: '/jobs'`, it starts on the jobs list — which still matches
 what the test expects. It just needs `pumpAndSettle()` to cover two async steps now instead of one: the router
 resolving, and the jobs provider's loading delay. No change to what the test expects, just one more settle.
+
+## 2.1--------------------------------------------------------------------------------------------------------------------------------------
+# Assignment 2.1 — Part 1: Written Decisions
+_Date: 2026-07-14_
+
+Based on the real `Job` and `Company` C# models from the CareerHub API.
+
+## Question 1 — Why a DTO, not `fromJson` on the Job model
+
+**Real API `Job` fields vs our Flutter `JobListing` fields:**
+
+| API field     | Type      | Flutter field | Mismatch                                                                                        |
+|---------------|-----------|---------------|-------------------------------------------------------------------------------------------------|
+| `id`          | `Guid`    | `id`          | **Type mismatch** — our model uses `int`, the API sends a GUID string                           |
+| `title`       | `string`  | `title`       | same name                                                                                       |
+| `description` | `string`  | `description` | same name                                                                                       |
+| `company`     | nested object (`{ id, name, description }`) | `company` (flat `String`) | **Shape mismatch**, not just a name — API sends an object, we store a string |
+| `location`    | `string`  | `location`    | same name                                                                                       |
+| `type`        |`JobType`enum| `employmentType` | different name, and enum vs `String?` |
+| `salaryMin` / `salaryMax` | `decimal?` × 2 | `salary` (single `double?`) | two fields collapse into one |
+| `closingDate` | `DateTime` (never null) | `closingDate` (`DateTime?`) | API always has it, our model treats it as optional |
+| `isActive`    | `bool`    | `isOpen` | different name, same meaning |
+| `postedAt`    | `DateTime` | *(not in our model at all)* | see below |
+
+**Which Flutter files break if the API renames a field, with no DTO?**
+- `company` → `job_card.dart`, `job_detail_screen.dart` (both read `job.company`)
+- `employmentType` → same two files, plus `home_screen.dart` (filter matching)
+- `isOpen` → `job.dart`'s own `canApply` getter, plus `job_status_badge.dart`, `job_card.dart`, `job_detail_screen.dart`
+
+**How many files change if the API renames a field?**
+- **With a DTO:** just the DTO's mapping — 1 place.
+- **Without one** (`fromJson` directly on `Job`): the model field usually gets renamed too, to keep parsing clean
+  — which then breaks every UI file listed above (2–4 files per field, depending on the field).
+
+**Why the difference:** the DTO is the only thing that has to know the API's exact wording (`isActive`,
+`salaryMin`/`salaryMax`, the nested `company` object). `Job` keeps names and shapes chosen for readable UI
+code (`isOpen`, a single `salary`, a flat `company` string). The DTO absorbs API changes; without one, those
+changes leak straight into the UI.
+
+**Should the DTO capture fields the UI doesn't use yet?** Yes — for example `postedAt` isn't shown anywhere in
+our UI today, but it costs nothing to add it to the DTO now. Six months from now, if we want a "Posted 3 days
+ago" label on the card, it's already parsed and ready — no need to re-open the API contract and touch the
+parsing layer again.
+
+**One more thing this comparison caught:** our current `JobListing.id` is an `int`, but the real API's `Id` is a
+`Guid`. That's not just a naming difference — it also affects our GoRouter setup from Assignment 1.4, since
+`/jobs/:id` currently does `int.tryParse()` on the path parameter. Once we wire up the real API, `id` needs to
+become a `String` (or a `Guid`-aware type) both on `Job` and in the router — this is something to fix when we
+build the DTO in Part 2, not just a documentation note.
+
+## Question 2 — Why the repository owns Dio, not the provider
+
+**Classes that watch `jobsProvider` / `visibleJobsProvider` right now:**
+- `visibleJobsProvider` itself watches `jobsProvider`
+- `HomeScreen` watches `visibleJobsProvider`
+- `JobDetailScreen` watches `jobsProvider` directly
+
+**How many need to know where the data came from?** Zero — all three only care about getting a
+`List<Job>`, not whether it came from HTTP, a database, or a hardcoded list.
+
+**Switching from Dio to a different HTTP client:**
+- **With a repository:** 1 file changes — the repository.
+- **Without one** (Dio used directly inside `JobsNotifier`): today it's also 1 file, but as more notifiers are
+  added and each touches Dio directly, that list grows with every one of them.
+
+**Why the shorter list matters on a team:** fewer files touched means fewer merge conflicts — one person can
+own the repository file while everyone else edits their own provider/widget files without stepping on each other.
+
+## Question 3 — What `@riverpod` generates
+
+**What is `_$JobsNotifier`?** A base class riverpod_generator creates from your hand-written `JobsNotifier`. It
+lives in the generated `.g.dart` file, which doesn't exist yet — that's exactly why the IDE underlines it red:
+the file hasn't been generated.
+
+**When does the red underline disappear?** As soon as the `.g.dart` file exists and the analyzer picks it up.
+**Command:** `dart run build_runner build --delete-conflicting-outputs`.
+
+**What does the generator read to build the type parameters?** Your `build()` method's return type (e.g.
+`Future<List<Job>> build()`) — that exact method.
+
+**A mistake possible before code generation:** hand-typing the provider's generic type as `List<JobDto>` while
+`build()` actually returns `List<Job>`. This compiles fine, but crashes at runtime the moment UI code calls a
+`Job`-only method (like `canApply`) on what's really a `JobDto`.
+
+**Why the generator makes that impossible:** it copies the type straight from your `build()` method instead of
+a human re-typing it separately — there's no step where a mismatch could sneak in.
+
+## Question 4 — Why the test overrides the provider instead of mocking the network
+
+**What happens with no API server available:** Dio tries to connect and throws a `DioException`. Since `build()`
+is async, Riverpod normally catches a thrown exception and turns it into `AsyncValue.error(...)` cleanly — in
+that case the test just fails as a normal assertion mismatch (`find.text(...)` finds nothing, since the error
+screen shows instead of the job list). **But** if no connect timeout is configured, the call can hang instead of
+failing fast, and `pumpAndSettle()` itself throws a timeout exception — a framework-level throw, not a clean
+assertion failure. That risk (a hanging or unpredictable network call) is exactly why the test shouldn't touch
+the real network at all.
+
+**What does `overrideWith` do?** It swaps the real provider's implementation for a fake one for the test — only
+that provider changes; every other provider and widget in the tree behaves normally.
+
+**Single responsibility of the widget test:** to check that `HomeScreen` renders the right UI for a given,
+controlled provider state.
+
+**Two things it's NOT responsible for:**
+1. Whether the real HTTP call and JSON parsing actually work — covered by a repository-level unit test (mocked
+   Dio, fake JSON matching the real `Job`/`Company` shape).
+2. Whether `JobDto.fromJson()` maps every field correctly, including the nested `company` object and nulls —
+   covered by a plain unit test on the DTO itself, no widgets involved.

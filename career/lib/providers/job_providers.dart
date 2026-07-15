@@ -1,58 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/job.dart';
+import 'jobs_notifier.dart';
 
 enum SortOrder { aToZ, zToA }
-
-// Toggle this on to make jobsProvider throw instead of returning data -
-// lets the error branch be triggered on demand (Stretch B) instead of only
-// existing in theory.
-final shouldFailProvider = StateProvider<bool>((ref) => false);
-
-// Loads the job list. The 1.5-second delay simulates a real network call, so
-// the user sees a loading state before the list appears - this data no
-// longer lives on HomeScreen, it lives here.
-final jobsProvider = FutureProvider<List<JobListing>>((ref) async {
-  await Future.delayed(const Duration(milliseconds: 1500));
-
-  if (ref.watch(shouldFailProvider)) {
-    throw Exception('Simulated network failure');
-  }
-
-  return [
-    JobListing(
-      id: 1,
-      title: 'Junior Flutter Developer',
-      company: 'Nova Digital',
-      location: 'Bloemfontein, Free State',
-      salary: 35000.0,
-      employmentType: 'Full-time',
-      isOpen: true,
-      closingDate: DateTime.now().add(const Duration(days: 14)),
-      description: 'Build and maintain our Flutter mobile app.',
-    ),
-    JobListing(
-      id: 2,
-      title: 'Backend Intern',
-      company: 'Kopano Systems',
-      isOpen: true,
-    ),
-    JobListing.expired(
-      id: 3,
-      title: 'Sales Consultant',
-      company: 'Retail Plus',
-      closingDate: DateTime.now().subtract(const Duration(days: 5)),
-      location: 'Johannesburg, Gauteng',
-      employmentType: 'Full-time',
-    ),
-    JobListing.draft(
-      id: 4,
-      title: 'Remote Customer Support Agent',
-      company: 'CloudDesk',
-      location: 'Remote',
-      employmentType: 'Part-time',
-    ),
-  ];
-});
 
 // The currently selected filter chip label. 'All' means no filtering.
 final selectedFilterProvider = StateProvider<String>((ref) => 'All');
@@ -65,24 +15,22 @@ final sortOrderProvider = StateProvider<SortOrder>((ref) => SortOrder.aToZ);
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
 // The single provider HomeScreen actually watches for list content. It
-// combines jobs, filter, search, and sort - HomeScreen has no idea any of
+// combines the live jobs list (now from jobsNotifierProvider, backed by
+// the real API), filter, search, and sort - HomeScreen has no idea any of
 // these individual pieces exist, only that this one value can be loading,
 // an error, or a ready list.
 final visibleJobsProvider = Provider<AsyncValue<List<JobListing>>>((ref) {
-  final jobsAsync = ref.watch(jobsProvider);
+  final jobsAsync = ref.watch(jobsNotifierProvider);
   final filter = ref.watch(selectedFilterProvider);
   final sortOrder = ref.watch(sortOrderProvider);
   final query = ref.watch(searchQueryProvider).trim().toLowerCase();
 
   return jobsAsync.whenData((jobs) {
-    // Matches against real Job fields: employmentType for 'Full-time',
-    // location for 'Remote'.
+    // Matches against job.employmentType - the three chips are now
+    // Full-time, Part-time, Contract, all real values of that field.
     var result = filter == 'All'
         ? jobs
-        : jobs
-            .where((job) =>
-                job.employmentType == filter || job.location == filter)
-            .toList();
+        : jobs.where((job) => job.employmentType == filter).toList();
 
     if (query.isNotEmpty) {
       result =

@@ -29,8 +29,9 @@ final GoRouter appRouter = GoRouter(
                     // The job's id, not its position in any list - the id
                     // is the only thing that reliably identifies one job
                     // regardless of what filter/sort/search is active.
-                    final id =
-                        int.tryParse(state.pathParameters['id'] ?? '') ?? -1;
+                    // A plain String, not an int: the real API's Job.Id
+                    // is a Guid.
+                    final id = state.pathParameters['id'] ?? '';
                     return JobDetailScreen(jobId: id);
                   },
                 ),

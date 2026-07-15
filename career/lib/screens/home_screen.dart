@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../models/job.dart';
 import '../providers/job_providers.dart';
+import '../providers/jobs_notifier.dart';
 import '../widgets/job_card.dart';
 
 // ConsumerStatefulWidget instead of ConsumerWidget: the search TextField
@@ -57,18 +58,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('CareerHub'),
-        actions: [
-          // Stretch B: lets us trigger the error branch on demand instead
-          // of it only existing in theory.
-          IconButton(
-            tooltip: 'Simulate a load failure',
-            icon: const Icon(Icons.bug_report_outlined),
-            onPressed: () {
-              ref.read(shouldFailProvider.notifier).state = true;
-              ref.invalidate(jobsProvider);
-            },
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -96,12 +85,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               loading: () =>
                   const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) => _ErrorState(
-                onRetry: () {
-                  // Recovery: clear the simulated failure, then reload, so
-                  // retrying genuinely succeeds instead of failing forever.
-                  ref.read(shouldFailProvider.notifier).state = false;
-                  ref.invalidate(jobsProvider);
-                },
+                // Retry against the real API now - no more simulated
+                // failure flag to clear first.
+                onRetry: () => ref.invalidate(jobsNotifierProvider),
               ),
               data: (jobs) {
                 if (jobs.isEmpty) {
@@ -204,8 +190,9 @@ class _FilterChipRow extends ConsumerWidget {
 
   static const _filters = [
     _FilterOption('All', Icons.apps),
-    _FilterOption('Remote', Icons.home_work_outlined),
     _FilterOption('Full-time', Icons.work_outline),
+    _FilterOption('Part-time', Icons.schedule_outlined),
+    _FilterOption('Contract', Icons.description_outlined),
   ];
 
   @override
@@ -213,37 +200,40 @@ class _FilterChipRow extends ConsumerWidget {
     final selected = ref.watch(selectedFilterProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        children: [
-          for (final filter in _filters)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                avatar: Icon(
-                  filter.icon,
-                  size: 18,
-                  color: selected == filter.label
-                      ? colorScheme.onTertiaryContainer
-                      : colorScheme.onSurfaceVariant,
+    return Scrollbar(
+      thumbVisibility: true,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            for (final filter in _filters)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  avatar: Icon(
+                    filter.icon,
+                    size: 18,
+                    color: selected == filter.label
+                        ? colorScheme.onTertiaryContainer
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                  label: Text(filter.label),
+                  selected: selected == filter.label,
+                  selectedColor: colorScheme.tertiaryContainer,
+                  labelStyle: TextStyle(
+                    color: selected == filter.label
+                        ? colorScheme.onTertiaryContainer
+                        : colorScheme.onSurface,
+                  ),
+                  onSelected: (_) {
+                    ref.read(selectedFilterProvider.notifier).state =
+                        filter.label;
+                  },
                 ),
-                label: Text(filter.label),
-                selected: selected == filter.label,
-                selectedColor: colorScheme.tertiaryContainer,
-                labelStyle: TextStyle(
-                  color: selected == filter.label
-                      ? colorScheme.onTertiaryContainer
-                      : colorScheme.onSurface,
-                ),
-                onSelected: (_) {
-                  ref.read(selectedFilterProvider.notifier).state =
-                      filter.label;
-                },
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
