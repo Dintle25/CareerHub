@@ -6,7 +6,7 @@ part of 'jobs_notifier.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$jobsNotifierHash() => r'a70ecb35272ee875c499fc384cb7e9084cc32084';
+String _$jobsNotifierHash() => r'ccc10f7f23347b3cc9677e35c99dd87a04ceb9c4';
 
 /// See also [JobsNotifier].
 @ProviderFor(JobsNotifier)
