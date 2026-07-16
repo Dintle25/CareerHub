@@ -37,7 +37,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   // Shared by both the list and the grid, so the card-building logic only
   // lives in one place regardless of which layout is active.
-  Widget _buildCard(BuildContext context, List<JobListing> jobs, int index) {
+  Widget _buildCard(BuildContext context, List<Job> jobs, int index) {
     final job = jobs[index];
     return GestureDetector(
       // job.id, never `index` - the index only means something relative to
@@ -185,7 +185,7 @@ class _FilterOption {
   const _FilterOption(this.label, this.icon);
 }
 
-class _FilterChipRow extends ConsumerWidget {
+class _FilterChipRow extends ConsumerStatefulWidget {
   const _FilterChipRow();
 
   static const _filters = [
@@ -196,18 +196,36 @@ class _FilterChipRow extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_FilterChipRow> createState() => _FilterChipRowState();
+}
+
+class _FilterChipRowState extends ConsumerState<_FilterChipRow> {
+  // Owned here (not created fresh in build()) so the Scrollbar has a
+  // stable controller to attach to, and scroll position survives rebuilds
+  // (e.g. when a different chip gets selected).
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final selected = ref.watch(selectedFilterProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scrollbar(
+      controller: _scrollController,
       thumbVisibility: true,
       child: SingleChildScrollView(
+        controller: _scrollController,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
-            for (final filter in _filters)
+            for (final filter in _FilterChipRow._filters)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(

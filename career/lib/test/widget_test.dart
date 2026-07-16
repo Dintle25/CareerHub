@@ -19,13 +19,13 @@ import 'package:career/providers/jobs_notifier.dart';
 // and overriding build() achieves the same thing from outside that file.
 class _FakeJobsNotifier extends JobsNotifier {
   @override
-  Future<List<JobListing>> build() async {
+  Future<List<Job>> build() async {
     // Same delay as the original hardcoded provider (Assignment 1.3), so
     // the loading-state assertion below is exercised the same way.
     await Future.delayed(const Duration(milliseconds: 1500));
 
     return [
-      JobListing(
+      Job(
         id: '1',
         title: 'Junior Flutter Developer',
         company: 'Nova Digital',
@@ -36,13 +36,13 @@ class _FakeJobsNotifier extends JobsNotifier {
         closingDate: DateTime.now().add(const Duration(days: 14)),
         description: 'Build and maintain our Flutter mobile app.',
       ),
-      JobListing(
+      Job(
         id: '2',
         title: 'Backend Intern',
         company: 'Kopano Systems',
         isOpen: true,
       ),
-      JobListing.expired(
+      Job.expired(
         id: '3',
         title: 'Sales Consultant',
         company: 'Retail Plus',
@@ -50,7 +50,7 @@ class _FakeJobsNotifier extends JobsNotifier {
         location: 'Johannesburg, Gauteng',
         employmentType: 'Full-time',
       ),
-      JobListing.draft(
+      Job.draft(
         id: '4',
         title: 'Remote Customer Support Agent',
         company: 'CloudDesk',

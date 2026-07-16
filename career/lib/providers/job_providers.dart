@@ -19,7 +19,7 @@ final searchQueryProvider = StateProvider<String>((ref) => '');
 // the real API), filter, search, and sort - HomeScreen has no idea any of
 // these individual pieces exist, only that this one value can be loading,
 // an error, or a ready list.
-final visibleJobsProvider = Provider<AsyncValue<List<JobListing>>>((ref) {
+final visibleJobsProvider = Provider<AsyncValue<List<Job>>>((ref) {
   final jobsAsync = ref.watch(jobsNotifierProvider);
   final filter = ref.watch(selectedFilterProvider);
   final sortOrder = ref.watch(sortOrderProvider);

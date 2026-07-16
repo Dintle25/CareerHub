@@ -377,3 +377,80 @@ controlled provider state.
    Dio, fake JSON matching the real `Job`/`Company` shape).
 2. Whether `JobDto.fromJson()` maps every field correctly, including the nested `company` object and nulls —
    covered by a plain unit test on the DTO itself, no widgets involved.
+
+## 2.2--------------------------------------------------------------------------------
+# Assignment 2.2 — Part 1: Written Decisions
+_Date: 2026-07-15_
+
+## Question 1 — The equality problem
+
+**Why refresh looks "changed" even when it isn't:** Dart's `==` checks memory address, not values. Two `Job`
+objects with the same data are still "not equal" by default. So after a refresh, Riverpod sees a new list of
+objects and thinks everything changed — even if the data is identical.
+
+**Real risk in our app:** the Saved tab will need to check "is this job saved?" using `savedJobs.contains(job)`.
+Without value equality, that check breaks after every refresh — the saved checkmark would just disappear, even
+for the same job.
+
+**After Freezed:** Freezed compares by field value, not by memory address.
+
+| Field                                                     | Compares correctly?                     |
+|-----------------------------------------------------------|-----------------------------------------|
+| id, title, company, location, employmentType, description | Yes (String)                            |
+| salary                                                    | Yes (double)                            |
+| isOpen                                                    | Yes (bool)                              |
+| closingDate                                               | Yes (DateTime already compares by value)|
+
+All our fields already work correctly. If we ever add a list or a nested object later, that would need extra
+care — Freezed handles lists fine on its own, but a nested custom class would need its own `==` too.
+
+## Question 2 — Which model gets json_serializable
+
+`JobDto` reads the raw JSON. `Job` does not.
+
+**Why not put json_serializable on `Job` too:** the API's field names don't match ours — `type` vs
+`employmentType`, `isActive` vs `isOpen`, `salaryMin`/`salaryMax` (two fields) vs our one `salary`. Renaming a
+field is easy for the generator, but combining two fields into one, or renaming a value like `"FullTime"` →
+`"Full-time"`, is not — that needs real code, which is what `Job.fromDto` is for.
+
+**Why `JobDto` needs no `@JsonKey`:** its field names already match the API exactly, on purpose.
+
+**Why `Job.fromDto` still exists:** it's the one place doing the actual translation (API names → our names,
+combining fields). Codegen can't do that part.
+
+**If the API renames a field:** with `fromDto`, only `JobDto` and one line in `fromDto` change — no UI files.
+Without it, the model's field itself would likely get renamed, breaking every UI file that uses it.
+
+## Question 3 — Freezed's private constructor
+
+**What `const Job._()` does:** Freezed classes normally only get one generated constructor. To add our own
+methods (like `canApply`), Dart needs an empty private constructor to attach them to. That's what `Job._()` is
+for.
+
+**Without it:** the app won't build — Freezed shows an error telling you to add it.
+
+**The `fromDto` problem:** once `Job` is `@freezed`, every `factory` constructor is treated as a new "variant"
+of the type. `fromDto` isn't a new variant, just a different way to build the same shape.
+
+**Fix:** make `fromDto` a `static` method instead of a `factory`. Static methods aren't touched by Freezed.
+
+**Why nothing else changes:** `Job.fromDto(dto)` looks exactly the same to call, whether it's a static method or
+a factory constructor. The repository code doesn't change at all.
+
+## Question 4 — Sealed classes
+
+**What `sealed` enforces:** every subclass must live in the same file. No other file can add a new one. That's
+what lets the compiler know it has seen every possible case.
+
+**Exhaustiveness checking:** if you `switch` on a sealed type and forget one case (like `Failure`), the code
+won't compile. Not a warning — a real build error. With a plain `abstract class`, anyone could add a new
+subclass later, so the compiler can never promise it caught every case — a missed case would only show up as a
+bug while running, not while building.
+
+**Why `Failure<T>` still needs `<T>`:** `ApiResult<T>` is generic, so every subclass must keep the same `<T>` to
+stay type-correct — even if `Failure` itself never actually uses a value of that type.   
+
+## three-sentence explanation
+1. _FakeJobsNotifier sits above JobsRepository — it overrides build() directly, so it never reaches the repository at all.
+2. It bypasses the repository, Dio, ApiResult, and the real network call — same as it always did.
+3. Riverpod only checks that build() returns Future<List<Job>> — the fake still returns that directly, while the real one now internally unwraps an ApiResult first but ends up with the same outward shape, so the override keeps working with zero test changes.

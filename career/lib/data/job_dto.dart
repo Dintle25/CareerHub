@@ -3,69 +3,62 @@
 // entity). This file is the ONLY place in the app allowed to know the
 // API's exact field names and shape; everything else only ever touches
 // JobListing.
-class JobDto {
-  final String id;
-  final String title;
-  final String description;
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-  // A flat string, e.g. "PoneloPele" - NOT a nested company object. The
-  // raw Job entity has a Company navigation property, but the API's own
-  // DTO flattens it down to just the name before sending it. This is
-  // exactly the kind of thing Question 1 warned about: the wire format
-  // is not the same as the C# entity shape.
-  final String company;
+part 'job_dto.freezed.dart';
+part 'job_dto.g.dart';
 
-  final String location;
+@freezed
+abstract class JobDto with _$JobDto {
+  const factory JobDto({
+    required String id,
+    required String title,
 
-  // e.g. "FullTime", "PartTime", "Contract", "Internship" - confirmed
-  // against real data, matches JobListing's _employmentTypeLabel mapping.
-  final String type;
+    // Defaults preserve the old hand-written fromJson's `?? ''` fallback -
+    // no behaviour change, just declared differently.
+    @Default('') String description,
 
-  final DateTime closingDate;
-  final DateTime postedAt;
-  final bool isActive;
+    // A flat string, e.g. "PoneloPele" - NOT a nested company object. The
+    // raw Job entity has a Company navigation property, but the API's own
+    // DTO flattens it down to just the name before sending it. This is
+    // exactly the kind of thing Question 1 warned about: the wire format
+    // is not the same as the C# entity shape.
+    required String company,
 
-  // Already formatted server-side, e.g. "R30 333 – R40 444 pm". Not used
-  // yet (our model formats its own displaySalary), but captured in case
-  // we want the API's formatting later instead of our own.
-  final String salaryDisplay;
-  final double? salaryMin;
-  final double? salaryMax;
-  final int applicationCount;
+    required String location,
 
-  JobDto({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.company,
-    required this.location,
-    required this.type,
-    required this.closingDate,
-    required this.postedAt,
-    required this.isActive,
-    required this.salaryDisplay,
-    required this.salaryMin,
-    required this.salaryMax,
-    required this.applicationCount,
-  });
+    // e.g. "FullTime", "PartTime", "Contract", "Internship" - confirmed
+    // against real data, matches JobListing's _employmentTypeLabel mapping.
+    required String type,
 
-  factory JobDto.fromJson(Map<String, dynamic> json) {
-    return JobDto(
-      id: json['id'] as String,
-      title: json['title'] as String,
-      description: json['description'] as String? ?? '',
-      company: json['company'] as String,
-      location: json['location'] as String,
-      type: json['type'] as String,
-      closingDate: DateTime.parse(json['closingDate'] as String),
-      postedAt: DateTime.parse(json['postedAt'] as String),
-      isActive: json['isActive'] as bool,
-      salaryDisplay: json['salaryDisplay'] as String? ?? '',
-      salaryMin: (json['salaryMin'] as num?)?.toDouble(),
-      salaryMax: (json['salaryMax'] as num?)?.toDouble(),
-      applicationCount: json['applicationCount'] as int? ?? 0,
-    );
-  }
+    // DateTime fields - json_serializable parses/writes these as ISO8601
+    // strings automatically just from the declared type, no annotation
+    // needed.
+    required DateTime closingDate,
+    required DateTime postedAt,
+
+    required bool isActive,
+
+    // Already formatted server-side, e.g. "R30 333 – R40 444 pm". Not used
+    // yet (our model formats its own displaySalary), but captured in case
+    // we want the API's formatting later instead of our own.
+    @Default('') String salaryDisplay,
+
+    double? salaryMin,
+    double? salaryMax,
+
+    @Default(0) int applicationCount,
+
+    // NOTE: every field name above is identical to the real API's JSON key
+    // - confirmed against an actual response, not assumed. That's the
+    // whole point of a DTO mirroring the API exactly, so no @JsonKey
+    // renaming is needed anywhere in this class. If the API ever does use
+    // a different name than we want here, @JsonKey(name: 'apiName') on
+    // that field is the mechanism.
+  }) = _JobDto;
+
+  factory JobDto.fromJson(Map<String, dynamic> json) =>
+      _$JobDtoFromJson(json);
 }
 
 // The jobs endpoint returns a paginated envelope, not a bare array:

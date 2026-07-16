@@ -1,10 +1,10 @@
-// Temporary scratch file to prove JobListing works as intended.
+// Temporary scratch file to prove Job works as intended.
 // Not part of the app - run with: dart run lib/job_scratch.dart
 import 'models/job.dart';
 
 void main() {
   // 1. Fully populated job - every field set, salary present.
-  final fullJob = JobListing(
+  final fullJob = Job(
     id: '1',
     title: 'Junior Flutter Developer',
     company: 'Nova Digital',
@@ -17,7 +17,7 @@ void main() {
   );
 
   // 2. Only required fields set - every nullable field omitted.
-  final minimalJob = JobListing(
+  final minimalJob = Job(
     id: '2',
     title: 'Backend Intern',
     company: 'Kopano Systems',
@@ -25,7 +25,7 @@ void main() {
   );
 
   // 3. A closed job, built with the .expired named constructor.
-  final closedJob = JobListing.expired(
+  final closedJob = Job.expired(
     id: '3',
     title: 'Sales Consultant',
     company: 'Retail Plus',
@@ -36,7 +36,7 @@ void main() {
 
   // 4. A remote job, built with the .draft named constructor
   // (an employer has started the listing but has not published it yet).
-  final remoteDraftJob = JobListing.draft(
+  final remoteDraftJob = Job.draft(
     id: '4',
     title: 'Remote Customer Support Agent',
     company: 'CloudDesk',

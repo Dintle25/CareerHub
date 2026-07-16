@@ -5,81 +5,108 @@
 // - location, salary, employmentType, closingDate, description: may be
 //   missing (drafts, undecided location, undisclosed salary, no deadline),
 //   so nullable.
-import 'package:career/data/job_dto.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
+import '../data/job_dto.dart';
 
-class JobListing {
-  // Stable identity for this job - used as the URL parameter (e.g.
-  // /jobs/3). Never the list index or the title: both of those can point
-  // to a different job once the list is filtered, sorted, or searched.
-  //
-  // String, not int: the real CareerHub API's Job.Id is a C# Guid, which
-  // arrives over JSON as a string - not a number.
-  final String id;
-  final String title;
-  final String company;
-  final String? location;
-  final double? salary;
-  final String? employmentType;
-  final bool isOpen;
-  final DateTime? closingDate;
-  final String? description;
+part 'job.freezed.dart';
 
-  // Default constructor: used when every field is already known and decided
-  // (a normal, fully published listing).
-  JobListing({
-    required this.id,
-    required this.title,
-    required this.company,
-    required this.isOpen,
-    this.location,
-    this.salary,
-    this.employmentType,
-    this.closingDate,
-    this.description,
-  });
+// No json_serializable here - Job is never deserialized directly from
+// JSON. JobDto is the only class that reads raw API responses; Job.fromDto
+// is the one place that translates from one to the other.
+@freezed
+abstract class Job with _$Job {
+  // Required so Freezed's generated mixin (and the methods/getters below)
+  // have somewhere to attach - see Assignment 2.2 Question 3.
+  const Job._();
 
-  // Named constructor: draft.
+  const factory Job({
+    // Stable identity for this job - used as the URL parameter (e.g.
+    // /jobs/3). Never the list index or the title: both of those can point
+    // to a different job once the list is filtered, sorted, or searched.
+    //
+    // String, not int: the real CareerHub API's Job.Id is a C# Guid, which
+    // arrives over JSON as a string - not a number.
+    required String id,
+    required String title,
+    required String company,
+    required bool isOpen,
+    String? location,
+    double? salary,
+    String? employmentType,
+    DateTime? closingDate,
+    String? description,
+  }) = _Job;
+
   // Business scenario: an employer starts a new listing and saves it before
   // it is finished. A draft is never open for applications, and it has no
   // salary or closing date yet because those decisions have not been made.
-  // The default constructor cannot represent this safely, because it would
-  // force isOpen/salary/closingDate to be filled with fake values just to
-  // satisfy the constructor call.
-  JobListing.draft({
-    required this.id,
-    required this.title,
-    required this.company,
-    this.location,
-    this.employmentType,
-    this.description,
-  })  : salary = null,
-        closingDate = null,
-        isOpen = false;
+  //
+  // Static method, not a constructor: Freezed only allows the private
+  // Job._() constructor plus the single const factory above - it can't
+  // also host a custom named constructor with its own initializer list
+  // the way the pre-Freezed version did. A static method that calls the
+  // main Job(...) constructor achieves the same thing from outside.
+  static Job draft({
+    required String id,
+    required String title,
+    required String company,
+    String? location,
+    String? employmentType,
+    String? description,
+  }) {
+    return Job(
+      id: id,
+      title: title,
+      company: company,
+      isOpen: false,
+      location: location,
+      salary: null,
+      employmentType: employmentType,
+      closingDate: null,
+      description: description,
+    );
+  }
 
-  // Named constructor: expired.
   // Business scenario: a scheduled system job runs, finds listings whose
-  // closing date has passed, and needs to close them. This constructor
-  // guarantees isOpen is always false whenever a listing is created this
-  // way, so you can never accidentally end up with isOpen: true and a
-  // closing date in the past (a state the default constructor would allow).
-  JobListing.expired({
-    required this.id,
-    required this.title,
-    required this.company,
-    required this.closingDate,
-    this.location,
-    this.salary,
-    this.employmentType,
-    this.description,
-  }) : isOpen = false;
+  // closing date has passed, and needs to close them. Guarantees isOpen is
+  // always false whenever a listing is created this way. Same reasoning
+  // as draft() above for why this is a static method.
+  static Job expired({
+    required String id,
+    required String title,
+    required String company,
+    required DateTime closingDate,
+    String? location,
+    double? salary,
+    String? employmentType,
+    String? description,
+  }) {
+    return Job(
+      id: id,
+      title: title,
+      company: company,
+      isOpen: false,
+      location: location,
+      salary: salary,
+      employmentType: employmentType,
+      closingDate: closingDate,
+      description: description,
+    );
+  }
 
   // Translation layer between the API's shape and this model's shape.
   // The DTO side uses the API's names (isActive, salaryMin/salaryMax, a
-  // nested company object). This side uses the names chosen for readable
-  // UI code (isOpen, a single salary, a flat company string). Everywhere
-  // else in the app only ever sees this side.
-  factory JobListing.fromDto(JobDto dto) {
-    return JobListing(
+  // flat company string already). This side uses the names chosen for
+  // readable UI code (isOpen, a single salary). Everywhere else in the
+  // app only ever sees this side.
+  //
+  // Static method, not a factory constructor: once Job is @freezed, every
+  // factory constructor is treated as a distinct union variant. fromDto
+  // isn't a new shape, just a different way to build the same one - see
+  // Assignment 2.2 Question 3. The call site (JobsRepository) is
+  // unaffected: `Job.fromDto(dto)` looks identical either way.
+  static Job fromDto(JobDto dto) {
+    return Job(
       id: dto.id,
       title: dto.title,
       company: dto.company,
@@ -136,9 +163,13 @@ class JobListing {
     return '$y-$m-$d';
   }
 
+  // Overrides Freezed's generated toString() with the same debug-friendly
+  // format as before (including the computed canApply/displaySalary) -
+  // a method declared directly in the class body takes priority over the
+  // mixin's version, so this still works the same as pre-Freezed.
   @override
   String toString() {
-    return 'JobListing('
+    return 'Job('
         'title: $title, '
         'company: $company, '
         'location: ${location ?? 'Not specified'}, '
@@ -154,16 +185,25 @@ class JobListing {
 // Confirmed against a real API response: the C# JobType enum serializes
 // as its member name (e.g. "FullTime"), not a number.
 String _employmentTypeLabel(String type) {
-  switch (type) {
-    case 'FullTime':
-      return 'Full-time';
-    case 'PartTime':
-      return 'Part-time';
-    case 'Contract':
-      return 'Contract';
-    case 'Internship':
-      return 'Internship';
-    default:
-      return type;
-  }
+  return switch (type) {
+    'FullTime' => 'Full-time',
+    'PartTime' => 'Part-time',
+    'Contract' => 'Contract',
+    'Internship' => 'Internship',
+    _ => type,
+  };
+}
+
+// Step 3.2 demonstration: a guard clause (`when`) attaches an extra
+// condition to a pattern arm, for cases a plain value match can't express
+// on its own - here, "does this string contain the word remote," not just
+// "does it equal some fixed value." Not wired into the UI yet - this is a
+// syntax demonstration on real data (the location field) without changing
+// any existing behaviour.
+String workModeFromLocation(String? location) {
+  return switch (location) {
+    null => 'Not specified',
+    final loc when loc.toLowerCase().contains('remote') => 'Remote',
+    _ => 'On-site',
+  };
 }

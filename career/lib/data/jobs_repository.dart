@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../models/job.dart';
+import 'api_result.dart';
 import 'job_dto.dart';
 
 part 'jobs_repository.g.dart';
@@ -43,13 +44,62 @@ class JobsRepository {
 
   JobsRepository(this._dio);
 
-  Future<List<JobListing>> getJobs() async {
-    final response = await _dio.get('/jobs');
+  Future<ApiResult<List<Job>>> getJobs() async {
+    try {
+      final response = await _dio.get('/jobs');
 
+      // Named record destructuring: _parseJobsPage returns both the
+      // parsed jobs and the pagination metadata together, instead of just
+      // a bare list - so the call site can use either piece by name,
+      // clearly, with no risk of mixing up "which item is which" the way
+      // indexing into a plain List or tuple would.
+      final (:jobs, :totalCount) =
+          _parseJobsPage(response.data as Map<String, dynamic>);
+
+      // Not used for pagination yet, but now available at the call site
+      // without re-parsing the response - exactly what the named record
+      // was for.
+      assert(jobs.length <= totalCount);
+
+      return Success(jobs);
+    } on DioException catch (e) {
+      return Failure(
+        _messageForDioException(e),
+        statusCode: e.response?.statusCode,
+      );
+    } catch (e) {
+      return Failure('Something went wrong while loading jobs.');
+    }
+  }
+
+  // A human-readable message for each kind of DioException, instead of
+  // showing the raw exception (which would be a technical stack trace to
+  // a job seeker, not something they can act on).
+  String _messageForDioException(DioException e) {
+    return switch (e.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout =>
+        'The server took too long to respond. Check your connection and try again.',
+      DioExceptionType.connectionError =>
+        "Couldn't reach the server. Check your connection and try again.",
+      DioExceptionType.badResponse =>
+        'The server returned an unexpected response (${e.response?.statusCode}).',
+      DioExceptionType.cancel => 'The request was cancelled.',
+      _ => 'Something went wrong while loading jobs.',
+    };
+  }
+
+  // Private helper: the parsing step, pulled out on its own. Returns a
+  // named record instead of a bare List so both the parsed jobs and the
+  // total count travel together, bound to clear names at the call site.
+  ({List<Job> jobs, int totalCount}) _parseJobsPage(
+    Map<String, dynamic> json,
+  ) {
     // The endpoint returns a paginated envelope, not a bare array - see
-    // JobsPageDto. Only the `data` list is used for now.
-    final page = JobsPageDto.fromJson(response.data as Map<String, dynamic>);
-
-    return page.data.map(JobListing.fromDto).toList();
+    // JobsPageDto.
+    final page = JobsPageDto.fromJson(json);
+    final jobs = page.data.map(Job.fromDto).toList();
+    return (jobs: jobs, totalCount: page.totalCount);
   }
 }

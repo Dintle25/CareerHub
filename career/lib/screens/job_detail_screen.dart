@@ -39,7 +39,7 @@ class JobDetailScreen extends ConsumerWidget {
 }
 
 class _JobDetailBody extends StatelessWidget {
-  final JobListing job;
+  final Job job;
 
   const _JobDetailBody({required this.job});
 
@@ -116,7 +116,7 @@ class _JobDetailBody extends StatelessWidget {
 // name, and status badge - gives the screen an identity instead of just
 // starting straight into plain text.
 class _HeaderSection extends StatelessWidget {
-  final JobListing job;
+  final Job job;
 
   const _HeaderSection({required this.job});
 
@@ -180,7 +180,7 @@ class _HeaderSection extends StatelessWidget {
 // Salary gets its own prominent block instead of blending in with the rest
 // of the meta info - it's usually the first thing a job seeker looks for.
 class _SalaryHighlight extends StatelessWidget {
-  final JobListing job;
+  final Job job;
 
   const _SalaryHighlight({required this.job});
 
