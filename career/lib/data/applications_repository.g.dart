@@ -7,7 +7,7 @@ part of 'applications_repository.dart';
 // **************************************************************************
 
 String _$applicationsRepositoryHash() =>
-    r'67e3c7ce6dbd2d01c1411c76015979bae4a6fdcb';
+    r'a73bc9562d7861402cc73c4f27c33047d1b56734';
 
 /// See also [applicationsRepository].
 @ProviderFor(applicationsRepository)

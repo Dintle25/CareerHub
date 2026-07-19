@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'application_status.dart';
 import '../data/job_application_dto.dart';
+import '../../../models/job.dart';
 
 part 'job_application.freezed.dart';
 
@@ -16,12 +17,12 @@ abstract class JobApplication with _$JobApplication {
     required ApplicationStatus status,
   }) = _JobApplication;
 
-  static JobApplication fromDto(JobApplicationDto dto) {
+  static JobApplication fromDto(JobApplicationDto dto, {Job? job}) {
     return JobApplication(
       id: dto.id,
-      jobTitle: dto.job.title,
-      company: dto.job.company,
-      appliedDate: dto.appliedAt,
+      jobTitle: job?.title ?? 'Unknown job',
+      company: job?.company ?? 'Unknown company',
+      appliedDate: dto.submittedAt,
       status: _statusFromApi(dto.status),
     );
   }

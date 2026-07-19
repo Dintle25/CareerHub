@@ -1,7 +1,3 @@
-// Sealed result type for repository calls. No @freezed, no part directive,
-// no build_runner needed - see Assignment 2.2 Question 4 for why: `sealed`
-// on its own is enough for the compiler to exhaustiveness-check a switch,
-// because every subclass has to live in this same file.
 sealed class ApiResult<T> {
   const ApiResult();
 }
