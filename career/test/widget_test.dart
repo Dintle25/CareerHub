@@ -1,9 +1,14 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:career/main.dart';
+import 'package:career/core/prefs_provider.dart';
+import 'package:career/models/auth_state.dart';
 import 'package:career/models/job.dart';
+import 'package:career/models/user.dart';
+import 'package:career/providers/auth_notifier.dart';
 import 'package:career/providers/jobs_notifier.dart';
 
 // A fake JobsNotifier that returns canned data instead of calling the
@@ -61,17 +66,50 @@ class _FakeJobsNotifier extends JobsNotifier {
   }
 }
 
+// GoRouter now redirects to /login whenever authProvider resolves
+// to Unauthenticated - without this override, this test would land on
+// the login screen instead of the jobs screen it's actually testing.
+// Same reasoning as _FakeJobsNotifier: extends the public AuthNotifier,
+// not the private generated base class, since a different file (this
+// test) can't see that private name at all.
+class _FakeAuthNotifier extends AuthNotifier {
+  @override
+  Future<AuthState> build() async {
+    return const Authenticated(
+      user: User(
+        id: 'test-user',
+        email: 'test@example.com',
+        displayName: 'Test User',
+      ),
+    );
+  }
+}
+
 void main() {
   testWidgets(
     'App shows a loading spinner, then job cards, filter chips, and the '
     'NavigationBar destinations',
     (WidgetTester tester) async {
+      // filterProvider (used by the filter chips, via
+      // job_providers.dart) reads prefsProvider synchronously in its
+      // build() - without a real SharedPreferences instance overridden
+      // here, prefsProvider's placeholder throws the moment the chip row
+      // builds. setMockInitialValues + getInstance() gives the test a
+      // real (fake-backed) SharedPreferences instance to override with,
+      // the same override pattern main.dart uses for the actual app.
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
       // overrideWith swaps jobsProvider's real implementation for
       // the fake one above. Only this provider changes - everything else
       // in the tree (routing, filters, theming) behaves exactly as normal.
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [jobsProvider.overrideWith(() => _FakeJobsNotifier())],
+          overrides: [
+            jobsProvider.overrideWith(() => _FakeJobsNotifier()),
+            authProvider.overrideWith(() => _FakeAuthNotifier()),
+            prefsProvider.overrideWithValue(prefs),
+          ],
           child: const CareerHubApp(),
         ),
       );

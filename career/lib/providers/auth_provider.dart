@@ -10,7 +10,7 @@ import 'auth_notifier.dart';
 // This file sits in between instead.
 final onUnauthenticatedProvider = Provider<void Function()>((ref) {
   return () {
-    ref.invalidate(authNotifierProvider);
+    ref.invalidate(authProvider);
   };
 });
 
@@ -22,7 +22,7 @@ class AuthStateListenable extends ChangeNotifier {
 
   AuthStateListenable(Ref ref) {
     _subscription = ref.listen(
-      authNotifierProvider,
+      authProvider,
       (previous, next) => notifyListeners(),
     );
   }

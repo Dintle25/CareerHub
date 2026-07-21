@@ -13,7 +13,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 const _accessTokenKey = 'access_token';
 const _refreshTokenKey = 'refresh_token';
 
-const _refreshPath = '/auth/refresh';
+const _refreshPath = '/v1/auth/refresh';
 
 class AuthInterceptor extends Interceptor {
   final FlutterSecureStorage storage;

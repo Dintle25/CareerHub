@@ -1,3 +1,4 @@
+import 'package:career/screens/login_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -34,7 +35,7 @@ GoRouter appRouter(Ref ref) {
       // subscription that reruns this closure on every state change (see
       // Part 1, Question 2 - that's authListenable's job above, not
       // this callback's).
-      final authAsync = ref.read(authNotifierProvider);
+      final authAsync = ref.read(authProvider);
 
       // Still checking storage at cold boot - don't navigate anywhere
       // yet, or we'd redirect based on an answer we don't have.

@@ -1,9 +1,12 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:isar_community/isar.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../core/isar_provider.dart';
 import '../models/job.dart';
+import '../providers/auth_provider.dart';
 import 'api_result.dart';
+import 'auth_interceptor.dart';
 import 'job_cache.dart';
 import 'job_dto.dart';
 
@@ -22,14 +25,35 @@ Dio dio(Ref ref) {
         'API_BASE_URL',
         defaultValue: 'http://10.0.2.2:5000/api',
       ),
-      connectTimeout: const Duration(seconds: 5),
-      receiveTimeout: const Duration(seconds: 5),
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
     ),
   );
 
   // Every request and response prints to the terminal - this is how we'll
   // confirm the real JSON shape (and fix job_dto.dart if it's wrong).
   dio.interceptors.add(LogInterceptor(requestBody: true, responseBody: true));
+
+  // A second, separate Dio - plain, no interceptors - used only by
+  // AuthInterceptor to retry a request after a token refresh. It must not
+  // be this same client, or a retried request would re-enter this same
+  // interceptor and could loop.
+  final retryDio = Dio(
+    BaseOptions(
+      baseUrl: const String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'http://10.0.2.2:5000/api',
+      ),
+    ),
+  );
+
+  dio.interceptors.add(
+    AuthInterceptor(
+      storage: const FlutterSecureStorage(),
+      retryDio: retryDio,
+      onUnauthenticated: ref.read(onUnauthenticatedProvider),
+    ),
+  );
 
   return dio;
 }

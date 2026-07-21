@@ -62,28 +62,40 @@ class AuthRepository {
     }
   }
 
+  // Confirmed against a real token: this API uses the standard ASP.NET
+  // Identity long-form claim URIs, not short names like "sub"/"email".
+  static const _emailClaim =
+      'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress';
+  static const _idClaim =
+      'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier';
+  static const _nameClaim =
+      'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname';
+
   User decodeUser(String token) {
     final payload = _decodeJwtPayload(token);
-    final email = payload['email'] as String;
+    final email = payload[_emailClaim] as String;
     return User(
-      id: payload['sub'] as String,
+      id: payload[_idClaim] as String,
       email: email,
-      displayName: (payload['name'] as String?) ?? email,
+      displayName: (payload[_nameClaim] as String?) ?? email,
     );
   }
 
   Future<ApiResult<User>> login(String email, String password) async {
     try {
       final response = await _dio.post(
-        '/auth/login',
+        '/v1/auth/login',
         data: {'email': email, 'password': password},
       );
 
-      final accessToken = response.data['accessToken'] as String;
-      final refreshToken = response.data['refreshToken'] as String;
-
+      final accessToken = response.data['token'] as String;
       await _storage.write(key: _accessTokenKey, value: accessToken);
-      await _storage.write(key: _refreshTokenKey, value: refreshToken);
+
+      // NOTE: this API's /auth/login response has no separate refresh
+      // token field - just a single `token`. Until we confirm whether a
+      // real refresh endpoint/token exists, tryRefresh() below has
+      // nothing to read and will gracefully fall back to requiring a
+      // fresh login once the token expires, instead of crashing.
 
       return Success(decodeUser(accessToken));
     } on DioException catch (e) {
@@ -103,7 +115,7 @@ class AuthRepository {
 
     try {
       final response = await _dio.post(
-        '/auth/refresh',
+        '/v1/auth/refresh',
         data: {'refreshToken': refreshToken},
       );
 

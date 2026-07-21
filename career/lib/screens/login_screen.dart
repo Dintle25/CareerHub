@@ -22,15 +22,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _submit() {
-    ref.read(authNotifierProvider.notifier).login(
-          _emailController.text.trim(),
-          _passwordController.text,
-        );
+    ref
+        .read(authProvider.notifier)
+        .login(_emailController.text.trim(), _passwordController.text);
   }
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authNotifierProvider).valueOrNull;
+    final authState = ref.watch(authProvider).value;
 
     final isLoading = authState is Authenticating;
 
@@ -62,8 +61,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Text(
                   'Sign in to continue',
                   textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium
-                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 32),
                 TextField(
@@ -91,8 +91,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Text(
                     errorMessage,
                     textAlign: TextAlign.center,
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.error),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.error,
+                    ),
                   ),
                 ],
                 const SizedBox(height: 24),

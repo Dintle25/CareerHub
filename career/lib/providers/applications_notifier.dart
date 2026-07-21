@@ -65,7 +65,7 @@ class ApplicationsNotifier extends _$ApplicationsNotifier {
     );
 
     if (result is Success<void>) {
-      await refresh();
+       refresh();
     }
 
     return result;

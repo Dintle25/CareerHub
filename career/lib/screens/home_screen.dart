@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../models/job.dart';
+import '../providers/applications_providers.dart';
+import '../providers/auth_notifier.dart';
 import '../providers/filter_notifier.dart';
 import '../providers/connectivity_provider.dart';
 import '../providers/job_providers.dart';
 import '../providers/jobs_notifier.dart';
 import '../widgets/job_card.dart';
+import '../providers/applications_notifier.dart';
 
 // ConsumerStatefulWidget instead of ConsumerWidget: the search TextField
 // needs a TextEditingController, and controllers have a lifecycle (create
@@ -60,7 +63,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isOffline = ref.watch(isOfflineProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('CareerHub')),
+      appBar: AppBar(
+        title: const Text('CareerHub'),
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              // Invalidate every user-specific data provider BEFORE
+              // calling logout() - this way the app controls exactly
+              // when in-flight requests get cancelled and providers get
+              // disposed, instead of leaving it to whatever order
+              // Riverpod's automatic disposal runs in during the
+              // redirect to /login (see Part 1, Question 4).
+              ref.invalidate(jobsProvider);
+              ref.invalidate(applicationsProvider);
+              ref.invalidate(applicationsFilterProvider);
+
+              ref.read(authProvider.notifier).logout();
+            },
+          ),
+        ],
+      ),
       body: Column(
         children: [
           if (isOffline) const _OfflineBanner(),
