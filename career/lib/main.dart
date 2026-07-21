@@ -33,7 +33,7 @@ final isar = await Isar.open(
   );
 }
 
-class CareerHubApp extends StatelessWidget {
+class CareerHubApp extends ConsumerWidget {
   const CareerHubApp({super.key});
 
   // Vibrant & modern palette: blue-violet is the primary seed. Coral is a
@@ -61,7 +61,7 @@ class CareerHubApp extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final lightScheme = _buildScheme(Brightness.light);
     final darkScheme = _buildScheme(Brightness.dark);
 
@@ -87,7 +87,7 @@ class CareerHubApp extends StatelessWidget {
         ),
       ),
       themeMode: ThemeMode.system,
-      routerConfig: appRouter,
+      routerConfig: ref.watch(appRouterProvider),
     );
   }
 }

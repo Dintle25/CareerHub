@@ -2,7 +2,6 @@ import 'package:career/models/application_status.dart';
 import 'package:career/models/job_application.dart';
 import 'package:career/providers/app_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'applications_notifier.dart';
 
 part 'applications_providers.g.dart';

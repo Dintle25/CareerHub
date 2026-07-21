@@ -525,3 +525,75 @@ truly nothing to show at all.
 moment, because the tool we use only tells us when the connection *changes* — not what it currently is, right
 away. This is fine to leave as-is: it's just a tiny delay, not broken behaviour, and the user still sees their
 saved data either way.
+
+## 2.4 ------------------------------------------------------------------------------
+# Part 1: Written Decisions
+_Date: 2026-07-21_
+
+## Question 1 — Token storage and security
+
+**Why not SharedPreferences for tokens:** on Android it's a plain text XML file. With USB debugging on, anyone
+with physical access can pull it out using `adb backup` — no root needed. Since it's plain text, the token is
+just sitting there to steal.
+
+**What the Keychain adds:** items can require the device passcode to unlock, and on devices with a Secure
+Enclave, keys are stored in a separate hardware chip that never exposes the raw key, even if the OS is
+compromised.
+
+**`WhenUnlocked` vs `AfterFirstUnlock`:** the first only works while the phone is actively unlocked. The second
+works any time after the phone's first unlock since restart, even if locked again. Tokens that need background
+refresh should use `AfterFirstUnlock`.
+
+**`EncryptedSharedPreferences`:** encrypts the file itself, using the Android Keystore (added in API 23) to
+manage the keys. Below API 23 it throws a runtime crash — with no warning at compile time.
+
+## Question 2 — The sealed AuthState
+
+**Why not an enum:** an enum can't carry different data per case. `Authenticated` needs a `User`, `AuthError`
+needs a `String` — an enum can't attach either. A sealed class lets each state carry exactly the data that
+belongs to it, safely.
+
+**Two different loading states:**
+1. **`AsyncValue` loading** — while `build()` runs at cold boot. Redirect should do nothing yet; user sees a
+   splash screen.
+2. **`AuthState.Authenticating`** — set the moment the user taps login. Redirect should keep them on the login
+   screen; user sees a small spinner on the button, not a splash screen.
+
+**Why `redirect` uses `read`, not `watch`:** `watch` would re-run redirect on every tiny auth change, causing
+flicker between screens. `read` checks once, right when a decision is needed. The router itself still uses
+`watch` on a separate listenable — that just says "recheck now," it doesn't decide anything itself. Different
+jobs, no conflict.
+
+## Question 3 — Two Dio instances and the 401 queue
+
+**Why the shared Dio would loop forever:** its interceptor reacts to any 401 by refreshing. If refresh itself
+gets a 401 (expired refresh token), the interceptor tries to refresh again, forever. A separate plain Dio with no
+interceptor just returns the failure directly.
+
+**Three 401s at once:** if all three try to refresh with the same token, the server accepts one and rotates it —
+the other two now look like reused/stolen tokens, and the server may revoke the whole session. The
+`Completer<String>` queue fixes this: only the first 401 triggers a real refresh; the other two just wait on a
+queued `Completer`. Once the real refresh finishes, all queued completers get the new token at once — only one
+real refresh call happens.
+
+**The guard on the refresh endpoint's own 401s:** without it, a failed refresh retriggers another refresh,
+forever. `_isRefreshing` gets stuck `true`, the queue keeps growing, and the user is stuck on a spinner forever
+instead of being sent to login — even though the session is genuinely over.
+
+## Question 4 — Logout ordering
+
+**If logout ran first:** the redirect and teardown could kill an in-flight jobs request mid-flight, possibly
+failing oddly or writing data after the user's already logged out. Invalidating data providers first means the
+app controls the cleanup order itself.
+
+**Why not invalidate inside `AuthNotifier.logout()`:** that needs `auth_notifier.dart` to import
+`jobs_notifier.dart`. If that file's own imports ever looped back to `auth_notifier.dart`, that's a circular
+import — not always a hard compile error, but a real source of confusing init-order bugs and codegen problems.
+Keeping invalidation in the logout button's own code avoids this entirely.
+
+**Why logout uses `AsyncData`, not `AsyncError`:** logging out isn't a failure, it's a normal action. Using
+`AsyncError` would make the whole app think something broke.
+
+**What happens after:** the jobs screen has nothing stale left to show. But logging out doesn't clear the Isar
+cache automatically — only the tokens. So old cached jobs could briefly show up again for a different user later
+unless the cache is explicitly cleared too.
