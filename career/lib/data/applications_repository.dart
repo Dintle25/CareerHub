@@ -1,21 +1,21 @@
 import 'dart:convert';
 import 'package:career/models/application_status.dart';
-import 'package:career/models/job_application.dart';
-import 'package:career/providers/app_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../data/api_result.dart';
-import '../../../data/jobs_repository.dart';
-import '../../../models/job.dart';
+import '../providers/app_provider.dart';
+import 'api_result.dart';
 import 'job_application_dto.dart';
+import 'jobs_repository.dart';
+import '../models/job.dart';
+import '../models/job_application.dart';
 
 part 'applications_repository.g.dart';
 
 const _cacheKey = 'cached_applications_v2';
 
 @riverpod
-ApplicationsRepository applicationsRepository(ApplicationsRepositoryRef ref) {
+ApplicationsRepository applicationsRepository(Ref ref) {
   // Reads dioProvider, sharedPreferencesProvider, and jobsRepositoryProvider
   // from the graph rather than constructing any of them itself.
   return ApplicationsRepository(
@@ -68,7 +68,8 @@ class ApplicationsRepository {
       final response = await _dio.get('/v1/applications');
       final rawList = response.data as List<dynamic>;
       final dtos = rawList
-          .map((item) => JobApplicationDto.fromJson(item as Map<String, dynamic>))
+          .map((item) =>
+              JobApplicationDto.fromJson(item as Map<String, dynamic>))
           .toList();
 
       // Reuse the jobs list already being fetched elsewhere in the app,
@@ -121,5 +122,47 @@ class ApplicationsRepository {
       DioExceptionType.cancel => 'The request was cancelled.',
       _ => 'Something went wrong while loading applications.',
     };
+  }
+
+  // Submits a new application for a job. ASSUMPTION: endpoint path and
+  // request body field names not yet confirmed against the real API -
+  // check Scalar (POST /api/v1/applications) the same way we checked GET,
+  // and adjust the body map below if the real field names differ.
+  Future<ApiResult<void>> submitApplication({
+    required String jobId,
+    required String fullName,
+    required String email,
+    String? phone,
+    required int yearsOfExperience,
+    required String coverLetter,
+    String? linkedInUrl,
+    required bool availableImmediately,
+    required int noticePeriodWeeks,
+  }) async {
+    try {
+      await _dio.post(
+        '/v1/applications',
+        data: {
+          'jobId': jobId,
+          'fullName': fullName,
+          'email': email,
+          'phone': phone,
+          'yearsOfExperience': yearsOfExperience,
+          'coverLetter': coverLetter,
+          'linkedInUrl': linkedInUrl,
+          'availableImmediately': availableImmediately,
+          'noticePeriodWeeks': noticePeriodWeeks,
+        },
+      );
+      return const Success(null);
+    } on DioException catch (e) {
+      return Failure(
+        _messageForDioException(e),
+        statusCode: e.response?.statusCode,
+      );
+    } catch (e) {
+      return const Failure(
+          'Something went wrong while submitting your application.');
+    }
   }
 }

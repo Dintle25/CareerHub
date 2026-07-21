@@ -38,11 +38,9 @@ class ApplicationsFilterNotifier extends _$ApplicationsFilterNotifier {
 }
 
 @riverpod
-AsyncValue<List<JobApplication>> filteredApplications(
-  FilteredApplicationsRef ref,
-) {
-  final applicationsAsync = ref.watch(applicationsNotifierProvider);
-  final filter = ref.watch(applicationsFilterNotifierProvider);
+AsyncValue<List<JobApplication>> filteredApplications(Ref ref) {
+  final applicationsAsync = ref.watch(applicationsProvider);
+  final filter = ref.watch(applicationsFilterProvider);
 
   return applicationsAsync.whenData((applications) {
     if (filter == null) return applications;

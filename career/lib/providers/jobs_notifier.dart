@@ -9,12 +9,16 @@ part 'jobs_notifier.g.dart';
 class JobsNotifier extends _$JobsNotifier {
   @override
   Future<List<Job>> build() async {
-    // ref.read, not ref.watch: build() only needs the repository once, to
-    // make this one call. It doesn't need to rebuild just because some
-    // other provider changes - if the repository itself needs to be
-    // rebuilt, that's a decision for whatever depends on THIS provider,
-    // not something build() needs to react to on its own.
-    final result = await ref.read(jobsRepositoryProvider).getJobs();
+    final repository = ref.read(jobsRepositoryProvider);
+
+    // Cache first: if there's anything on disk, show it immediately so
+    // the UI responds before the network call even starts.
+    final cachedJobs = await repository.getCachedJobs();
+    if (cachedJobs.isNotEmpty) {
+      state = AsyncData(cachedJobs);
+    }
+
+    final result = await repository.getJobs();
 
     // The repository already turned a raw exception into a clean
     // human-readable message (see JobsRepository._messageForDioException).
@@ -24,6 +28,10 @@ class JobsNotifier extends _$JobsNotifier {
     // the mechanism AsyncNotifier expects.
     return switch (result) {
       Success(:final data) => data,
+      // Cache exists and the network failed: show the cached list instead
+      // of an error screen - the user must see data, not a failure, when
+      // we already have something to show them.
+      Failure() when cachedJobs.isNotEmpty => cachedJobs,
       Failure(:final message) => throw Exception(message),
     };
   }

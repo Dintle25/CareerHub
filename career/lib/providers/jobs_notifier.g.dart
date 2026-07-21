@@ -6,21 +6,50 @@ part of 'jobs_notifier.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$jobsNotifierHash() => r'ccc10f7f23347b3cc9677e35c99dd87a04ceb9c4';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// See also [JobsNotifier].
 @ProviderFor(JobsNotifier)
-final jobsNotifierProvider =
-    AutoDisposeAsyncNotifierProvider<JobsNotifier, List<Job>>.internal(
-      JobsNotifier.new,
-      name: r'jobsNotifierProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$jobsNotifierHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+const jobsProvider = JobsNotifierProvider._();
 
-typedef _$JobsNotifier = AutoDisposeAsyncNotifier<List<Job>>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+final class JobsNotifierProvider
+    extends $AsyncNotifierProvider<JobsNotifier, List<Job>> {
+  const JobsNotifierProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'jobsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$jobsNotifierHash();
+
+  @$internal
+  @override
+  JobsNotifier create() => JobsNotifier();
+}
+
+String _$jobsNotifierHash() => r'26f33104f1a14a8d0bcafca14be35a6aac07debd';
+
+abstract class _$JobsNotifier extends $AsyncNotifier<List<Job>> {
+  FutureOr<List<Job>> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref = this.ref as $Ref<AsyncValue<List<Job>>, List<Job>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<List<Job>>, List<Job>>,
+              AsyncValue<List<Job>>,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}

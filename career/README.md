@@ -454,3 +454,74 @@ stay type-correct — even if `Failure` itself never actually uses a value of th
 1. _FakeJobsNotifier sits above JobsRepository — it overrides build() directly, so it never reaches the repository at all.
 2. It bypasses the repository, Dio, ApiResult, and the real network call — same as it always did.
 3. Riverpod only checks that build() returns Future<List<Job>> — the fake still returns that directly, while the real one now internally unwraps an ApiResult first but ends up with the same outward shape, so the override keeps working with zero test changes.
+
+## 2.3------------------------------------------------------------------------------------------------------
+## Part 1: Written Decisions
+_Date: 2026-07-21_
+
+**Heads up:** Isar caused a real version conflict with our other tools earlier in this project (we switched to
+`shared_preferences` for Applications because of it). These answers are still correct either way, but we may hit
+that same wall again once we write real code for Jobs.
+
+## Question 1 — Why the two storage tools aren't interchangeable
+
+**Why jobs can't go in SharedPreferences:** it only stores simple values like text and numbers, never a full
+`Job` object. To store a list of jobs, we'd have to turn it into one big JSON string on every save, and turn it
+back into objects on every read. That conversion runs on the same thread that draws the screen. If the list is
+big, the app can freeze for a moment right when the user opens the jobs screen.
+
+**Why jobs can't go straight into Isar either:** Isar needs to know a class's exact shape ahead of time to store
+it properly. A plain Dart class doesn't give it that. The `@collection` tool generates the missing piece: real
+save/read code and search tools built specifically for that class's shape.
+
+**Why we need a third class:** `@freezed` classes are locked — once made, their fields never change. Isar needs
+the opposite — it builds an empty object first, then fills in each field one by one while reading from storage.
+Those two rules can't both apply to the same class, so we need a separate class just for Isar.
+
+## Question 2 — Storing enums and dates in Isar
+
+**Enums:** (our `Job` model doesn't have a real enum yet — we'd add one for job type.) Store it as plain text
+(the enum's name), and turn it back into the enum when reading. If the saved text doesn't match anything anymore
+(e.g. it was renamed), fall back to a safe default instead of crashing. A fallback matters because an old cached
+value not matching is normal and expected, not a bug — it shouldn't break the app.
+
+**Dates:** Isar can store real `DateTime` values directly, and always reads them back correctly no matter what
+timezone the phone is set to. If we stored dates as plain numbers instead, a date saved on one device could come
+back showing the wrong day on a device with a different timezone — which could wrongly make a job look open or
+closed.
+
+## Question 3 — Getting things ready before the app starts
+
+**`WidgetsFlutterBinding.ensureInitialized()`:** this sets up the connection between Flutter and the phone's
+native features. Every plugin (storage, files, etc.) needs this ready first. Skipping it gives a clear error
+telling you exactly to add this line.
+
+**Why the placeholder providers throw an error instead of just doing nothing:** a clear error right away is easy
+to notice and fix. A silent "do nothing" would let the app keep running broken, and the real problem would be
+much harder to find later.
+
+**When the real values replace the placeholders:** before the app ever shows anything on screen. `main()` waits
+for storage to be ready first, then starts the app — so by the time any screen tries to use storage, the real
+version is already in place.
+
+**Why not set up storage lazily instead (only when first needed):** two reasons. First, every part of the app
+that uses storage would have to handle a loading state, just for something that should only matter once, at
+startup. Second, if storage fails to open, it would only be discovered deep inside the app later, instead of
+right at startup where it's easy to catch and show clearly.
+
+## Question 4 — How "show cached data first" works step by step
+
+**Three steps:**
+1. App starts loading — shows a spinner.
+2. If there's saved data, show it immediately — spinner disappears, list appears.
+3. Once the real network check finishes: if it worked, update the list. If it failed but we still have saved
+   data, just keep showing that saved data. Only show an error if there was no saved data to begin with.
+
+**What if we showed an error instead of the saved data on failure?** The user would see a broken error screen
+even though we already had good data to show them. That's worse — showing an error only makes sense when there's
+truly nothing to show at all.
+
+**What happens right when the app opens while offline?** The "you're offline" banner might not show for a brief
+moment, because the tool we use only tells us when the connection *changes* — not what it currently is, right
+away. This is fine to leave as-is: it's just a tiny delay, not broken behaviour, and the user still sees their
+saved data either way.

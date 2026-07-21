@@ -6,45 +6,110 @@ part of 'applications_providers.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$filteredApplicationsHash() =>
-    r'1a2186cd77c2eff3ac7f67370a3a14b3c9b3a524';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// See also [filteredApplications].
-@ProviderFor(filteredApplications)
-final filteredApplicationsProvider =
-    AutoDisposeProvider<AsyncValue<List<JobApplication>>>.internal(
-      filteredApplications,
-      name: r'filteredApplicationsProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$filteredApplicationsHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
+@ProviderFor(ApplicationsFilterNotifier)
+const applicationsFilterProvider = ApplicationsFilterNotifierProvider._();
+
+final class ApplicationsFilterNotifierProvider
+    extends $NotifierProvider<ApplicationsFilterNotifier, ApplicationStatus?> {
+  const ApplicationsFilterNotifierProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'applicationsFilterProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$applicationsFilterNotifierHash();
+
+  @$internal
+  @override
+  ApplicationsFilterNotifier create() => ApplicationsFilterNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ApplicationStatus? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ApplicationStatus?>(value),
     );
+  }
+}
 
-@Deprecated('Will be removed in 3.0. Use Ref instead')
-// ignore: unused_element
-typedef FilteredApplicationsRef =
-    AutoDisposeProviderRef<AsyncValue<List<JobApplication>>>;
 String _$applicationsFilterNotifierHash() =>
     r'cbbc008636a6b4f943ca6bd2322e7282f8832e3f';
 
-/// See also [ApplicationsFilterNotifier].
-@ProviderFor(ApplicationsFilterNotifier)
-final applicationsFilterNotifierProvider =
-    AutoDisposeNotifierProvider<
-      ApplicationsFilterNotifier,
-      ApplicationStatus?
-    >.internal(
-      ApplicationsFilterNotifier.new,
-      name: r'applicationsFilterNotifierProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$applicationsFilterNotifierHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+abstract class _$ApplicationsFilterNotifier
+    extends $Notifier<ApplicationStatus?> {
+  ApplicationStatus? build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref = this.ref as $Ref<ApplicationStatus?, ApplicationStatus?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<ApplicationStatus?, ApplicationStatus?>,
+              ApplicationStatus?,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}
 
-typedef _$ApplicationsFilterNotifier = AutoDisposeNotifier<ApplicationStatus?>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+@ProviderFor(filteredApplications)
+const filteredApplicationsProvider = FilteredApplicationsProvider._();
+
+final class FilteredApplicationsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<JobApplication>>,
+          AsyncValue<List<JobApplication>>,
+          AsyncValue<List<JobApplication>>
+        >
+    with $Provider<AsyncValue<List<JobApplication>>> {
+  const FilteredApplicationsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'filteredApplicationsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$filteredApplicationsHash();
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<List<JobApplication>>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<List<JobApplication>> create(Ref ref) {
+    return filteredApplications(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<List<JobApplication>> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<List<JobApplication>>>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$filteredApplicationsHash() =>
+    r'525170e0894200d717c651c2563f89a5e00ac717';

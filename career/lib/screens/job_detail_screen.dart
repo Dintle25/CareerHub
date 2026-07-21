@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../models/job.dart';
 import '../providers/jobs_notifier.dart';
 import '../widgets/job_status_badge.dart';
+import 'apply_dialog.dart';
 
 class JobDetailScreen extends ConsumerWidget {
   final String jobId;
@@ -12,20 +13,19 @@ class JobDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Watch the raw jobsNotifierProvider, NOT visibleJobsProvider: this
+    // Watch the raw jobsProvider, NOT visibleJobsProvider: this
     // screen must be able to show a job even if the current
     // filter/search/sort would have hidden it from the list. The URL is a
     // direct reference to one specific job - it shouldn't depend on
     // whatever the list happens to be showing right now.
-    final jobsAsync = ref.watch(jobsNotifierProvider);
+    final jobsAsync = ref.watch(jobsProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Job Details')),
       body: jobsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _ErrorState(
-          onRetry: () => ref.invalidate(jobsNotifierProvider),
-        ),
+        error: (error, stackTrace) =>
+            _ErrorState(onRetry: () => ref.invalidate(jobsProvider)),
         data: (jobs) {
           final matches = jobs.where((job) => job.id == jobId);
           if (matches.isEmpty) {
@@ -97,16 +97,71 @@ class _JobDetailBody extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     job.description!,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
-                        ?.copyWith(height: 1.5),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.5),
                   ),
                 ],
+                const SizedBox(height: 28),
+                _ApplySection(job: job),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Open job -> a real Apply button that opens the form.
+// Closed job -> a short explanation instead, no button at all - so it's
+// never ambiguous whether tapping would do anything.
+class _ApplySection extends StatelessWidget {
+  final Job job;
+
+  const _ApplySection({required this.job});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    if (!job.canApply) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: colorScheme.errorContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.block, size: 20, color: colorScheme.onErrorContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "This job is closed - you can't apply.",
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: FilledButton.icon(
+        onPressed: () {
+          showDialog(
+            context: context,
+            builder: (context) => ApplyDialog(jobId: job.id),
+          );
+        },
+        icon: const Icon(Icons.send_outlined),
+        label: const Text('Apply Now'),
       ),
     );
   }
@@ -161,8 +216,9 @@ class _HeaderSection extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       job.company,
-                      style: textTheme.titleMedium
-                          ?.copyWith(color: colorScheme.onSurfaceVariant),
+                      style: textTheme.titleMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -205,8 +261,9 @@ class _SalaryHighlight extends StatelessWidget {
             children: [
               Text(
                 'Salary',
-                style: textTheme.labelSmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant),
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
               Text(
                 job.displaySalary,
@@ -261,8 +318,9 @@ class _InfoTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: textTheme.labelSmall
-                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 Text(
                   value,

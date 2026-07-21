@@ -3,11 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'router/app_router.dart';
-
+import 'core/prefs_provider.dart';
+import 'package:isar_community/isar.dart';
+import 'package:path_provider/path_provider.dart';
+import 'core/isar_provider.dart';
+import 'data/job_cache.dart';
 void main() async {
   // Required before any plugin (SharedPreferences, path_provider) is
   // touched, since main() now does async work before runApp().
   WidgetsFlutterBinding.ensureInitialized();
+
+  final appDir = await getApplicationDocumentsDirectory();
+final isar = await Isar.open(
+  [JobCacheEntrySchema],
+  directory: appDir.path,
+);
 
   final sharedPreferences = await SharedPreferences.getInstance();
 
@@ -15,6 +25,8 @@ void main() async {
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+        prefsProvider.overrideWithValue(sharedPreferences),
+        isarProvider.overrideWithValue(isar),
       ],
       child: const CareerHubApp(),
     ),

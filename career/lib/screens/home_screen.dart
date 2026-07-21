@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../models/job.dart';
+import '../providers/filter_notifier.dart';
+import '../providers/connectivity_provider.dart';
 import '../providers/job_providers.dart';
 import '../providers/jobs_notifier.dart';
 import '../widgets/job_card.dart';
@@ -25,8 +27,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // read, not watch: grab the current value once to seed the controller.
     // This widget doesn't need to rebuild just because the query changes -
     // the controller already displays whatever the user typed.
-    _searchController =
-        TextEditingController(text: ref.read(searchQueryProvider));
+    _searchController = TextEditingController(
+      text: ref.read(searchQueryProvider),
+    );
   }
 
   @override
@@ -54,13 +57,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // no idea filtering, sorting, or search even exist - that's all inside
     // visibleJobsProvider.
     final visibleJobsAsync = ref.watch(visibleJobsProvider);
+    final isOffline = ref.watch(isOfflineProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('CareerHub'),
-      ),
+      appBar: AppBar(title: const Text('CareerHub')),
       body: Column(
         children: [
+          if (isOffline) const _OfflineBanner(),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: TextField(
@@ -82,12 +85,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const _SortToggle(),
           Expanded(
             child: visibleJobsAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) => _ErrorState(
                 // Retry against the real API now - no more simulated
                 // failure flag to clear first.
-                onRetry: () => ref.invalidate(jobsNotifierProvider),
+                onRetry: () => ref.invalidate(jobsProvider),
               ),
               data: (jobs) {
                 if (jobs.isEmpty) {
@@ -102,11 +104,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         padding: const EdgeInsets.all(8),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 1.75,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                        ),
+                              crossAxisCount: 2,
+                              childAspectRatio: 1.75,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                            ),
                         itemCount: jobs.length,
                         itemBuilder: (context, index) =>
                             _buildCard(context, jobs, index),
@@ -121,6 +123,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   },
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Appears automatically whenever isOfflineProvider is true, disappears the
+// moment it flips back to false - driven entirely by watching the
+// provider, no user interaction involved either way.
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      color: colorScheme.errorContainer,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: colorScheme.onErrorContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              "You're offline - showing cached jobs.",
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.onErrorContainer,
+              ),
             ),
           ),
         ],
@@ -177,7 +211,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-// Filter chips read/watch selectedFilterProvider directly - this widget
+// Filter chips read/watch filterProvider directly - this widget
 // has no idea sorting or search exist either.
 class _FilterOption {
   final String label;
@@ -213,7 +247,7 @@ class _FilterChipRowState extends ConsumerState<_FilterChipRow> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = ref.watch(selectedFilterProvider);
+    final selected = ref.watch(filterProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scrollbar(
@@ -245,8 +279,7 @@ class _FilterChipRowState extends ConsumerState<_FilterChipRow> {
                         : colorScheme.onSurface,
                   ),
                   onSelected: (_) {
-                    ref.read(selectedFilterProvider.notifier).state =
-                        filter.label;
+                    ref.read(filterProvider.notifier).select(filter.label);
                   },
                 ),
               ),
@@ -276,10 +309,9 @@ class _SortToggle extends ConsumerWidget {
           const SizedBox(width: 6),
           Text(
             'Sort:',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: colorScheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(width: 8),
           ChoiceChip(

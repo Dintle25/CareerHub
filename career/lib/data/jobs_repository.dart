@@ -1,13 +1,16 @@
 import 'package:dio/dio.dart';
+import 'package:isar_community/isar.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../core/isar_provider.dart';
 import '../models/job.dart';
 import 'api_result.dart';
+import 'job_cache.dart';
 import 'job_dto.dart';
 
 part 'jobs_repository.g.dart';
 
 @riverpod
-Dio dio(DioRef ref) {
+Dio dio(Ref ref) {
   final dio = Dio(
     BaseOptions(
       // 10.0.2.2 is the Android emulator's alias for the host machine's
@@ -32,17 +35,33 @@ Dio dio(DioRef ref) {
 }
 
 @riverpod
-JobsRepository jobsRepository(JobsRepositoryRef ref) {
-  return JobsRepository(ref.watch(dioProvider));
+JobsRepository jobsRepository(Ref ref) {
+  return JobsRepository(
+    dio: ref.watch(dioProvider),
+    isar: ref.watch(isarProvider),
+  );
 }
 
-// No Riverpod imports here on purpose. This class only knows about Dio -
-// it has no idea a provider is constructing and caching it. That's what
-// keeps it swappable and testable without touching Riverpod at all.
+// No Riverpod imports here on purpose. This class only knows about Dio and
+// Isar - it has no idea a provider is constructing and caching it. That's
+// what keeps it swappable and testable without touching Riverpod at all.
 class JobsRepository {
   final Dio _dio;
+  final Isar _isar;
 
-  JobsRepository(this._dio);
+  const JobsRepository({required Dio dio, required Isar isar})
+      : _dio = dio,
+        _isar = isar;
+
+  // Cache-only read - no network call.
+  Future<List<Job>> getCachedJobs() async {
+    // NOTE: 'jobCacheEntrys' is Isar's generated collection accessor name
+    // for the JobCacheEntry class (simple 's' pluralization, not smart
+    // grammar). Confirm this matches what your IDE actually offers once
+    // job_cache.g.dart exists, and adjust if it's named differently.
+    final entries = await _isar.jobCacheEntrys.where().findAll();
+    return entries.map(_jobFromEntry).toList();
+  }
 
   Future<ApiResult<List<Job>>> getJobs() async {
     try {
@@ -60,6 +79,15 @@ class JobsRepository {
       // without re-parsing the response - exactly what the named record
       // was for.
       assert(jobs.length <= totalCount);
+
+      // Write-through cache: clear() first so a shrinking result (a job
+      // removed server-side) doesn't leave stale rows behind, then
+      // putAll() the fresh list - both inside one transaction, so a
+      // failure partway through can't leave the cache half-updated.
+      await _isar.writeTxn(() async {
+        await _isar.jobCacheEntrys.clear();
+        await _isar.jobCacheEntrys.putAll(jobs.map(_entryFromJob).toList());
+      });
 
       return Success(jobs);
     } on DioException catch (e) {
@@ -102,4 +130,12 @@ class JobsRepository {
     final jobs = page.data.map(Job.fromDto).toList();
     return (jobs: jobs, totalCount: page.totalCount);
   }
+
+  // Schema -> domain. Kept as its own private method (not inlined at the
+  // call site), per Part 5.3 - delegates to the extension in job_cache.dart
+  // so the actual field mapping lives in exactly one place.
+  Job _jobFromEntry(JobCacheEntry entry) => entry.toJob();
+
+  // Domain -> schema. Same reasoning as above, per Part 5.4.
+  JobCacheEntry _entryFromJob(Job job) => job.toCacheEntry();
 }

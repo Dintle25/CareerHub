@@ -6,25 +6,53 @@ part of 'applications_repository.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$applicationsRepositoryHash() =>
-    r'a73bc9562d7861402cc73c4f27c33047d1b56734';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// See also [applicationsRepository].
 @ProviderFor(applicationsRepository)
-final applicationsRepositoryProvider =
-    AutoDisposeProvider<ApplicationsRepository>.internal(
-      applicationsRepository,
-      name: r'applicationsRepositoryProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$applicationsRepositoryHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+const applicationsRepositoryProvider = ApplicationsRepositoryProvider._();
 
-@Deprecated('Will be removed in 3.0. Use Ref instead')
-// ignore: unused_element
-typedef ApplicationsRepositoryRef =
-    AutoDisposeProviderRef<ApplicationsRepository>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+final class ApplicationsRepositoryProvider
+    extends
+        $FunctionalProvider<
+          ApplicationsRepository,
+          ApplicationsRepository,
+          ApplicationsRepository
+        >
+    with $Provider<ApplicationsRepository> {
+  const ApplicationsRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'applicationsRepositoryProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$applicationsRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<ApplicationsRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ApplicationsRepository create(Ref ref) {
+    return applicationsRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ApplicationsRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ApplicationsRepository>(value),
+    );
+  }
+}
+
+String _$applicationsRepositoryHash() =>
+    r'17eb86c720351be93ef48ded0ea375c6a7019716';

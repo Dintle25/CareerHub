@@ -66,14 +66,12 @@ void main() {
     'App shows a loading spinner, then job cards, filter chips, and the '
     'NavigationBar destinations',
     (WidgetTester tester) async {
-      // overrideWith swaps jobsNotifierProvider's real implementation for
+      // overrideWith swaps jobsProvider's real implementation for
       // the fake one above. Only this provider changes - everything else
       // in the tree (routing, filters, theming) behaves exactly as normal.
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            jobsNotifierProvider.overrideWith(() => _FakeJobsNotifier()),
-          ],
+          overrides: [jobsProvider.overrideWith(() => _FakeJobsNotifier())],
           child: const CareerHubApp(),
         ),
       );

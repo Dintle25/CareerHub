@@ -32,11 +32,10 @@ class ApplicationsScreen extends ConsumerWidget {
           const _FilterChipRow(),
           Expanded(
             child: applicationsAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) => _ErrorState(
                 onRetry: () =>
-                    ref.read(applicationsNotifierProvider.notifier).refresh(),
+                    ref.read(applicationsProvider.notifier).refresh(),
               ),
               data: (applications) {
                 if (applications.isEmpty) {
@@ -49,11 +48,11 @@ class ApplicationsScreen extends ConsumerWidget {
                         padding: const EdgeInsets.all(8),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 2.2,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                        ),
+                              crossAxisCount: 2,
+                              childAspectRatio: 2.2,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                            ),
                         itemCount: applications.length,
                         itemBuilder: (context, index) =>
                             _buildCard(applications, index),
@@ -112,8 +111,11 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.assignment_outlined,
-              size: 48, color: colorScheme.onSurfaceVariant),
+          Icon(
+            Icons.assignment_outlined,
+            size: 48,
+            color: colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           Text(
             'No applications match this filter.',
@@ -143,8 +145,7 @@ class _FilterChipRowState extends ConsumerState<_FilterChipRow> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = ref.watch(applicationsFilterNotifierProvider);
-    final colorScheme = Theme.of(context).colorScheme;
+    final selected = ref.watch(applicationsFilterProvider);
 
     return Scrollbar(
       controller: _scrollController,
@@ -187,7 +188,7 @@ class _FilterChipRowState extends ConsumerState<_FilterChipRow> {
               : colorScheme.onSurface,
         ),
         onSelected: (_) {
-          ref.read(applicationsFilterNotifierProvider.notifier).select(value);
+          ref.read(applicationsFilterProvider.notifier).select(value);
         },
       ),
     );

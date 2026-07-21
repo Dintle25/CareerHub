@@ -6,25 +6,57 @@ part of 'applications_notifier.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$applicationsNotifierHash() =>
-    r'69acf888fa9a069e5377be81727cb3e087c48454';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// See also [ApplicationsNotifier].
 @ProviderFor(ApplicationsNotifier)
-final applicationsNotifierProvider =
-    AutoDisposeAsyncNotifierProvider<
-      ApplicationsNotifier,
-      List<JobApplication>
-    >.internal(
-      ApplicationsNotifier.new,
-      name: r'applicationsNotifierProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$applicationsNotifierHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+const applicationsProvider = ApplicationsNotifierProvider._();
 
-typedef _$ApplicationsNotifier = AutoDisposeAsyncNotifier<List<JobApplication>>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+final class ApplicationsNotifierProvider
+    extends $AsyncNotifierProvider<ApplicationsNotifier, List<JobApplication>> {
+  const ApplicationsNotifierProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'applicationsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$applicationsNotifierHash();
+
+  @$internal
+  @override
+  ApplicationsNotifier create() => ApplicationsNotifier();
+}
+
+String _$applicationsNotifierHash() =>
+    r'1a71d0ee8afc4404761fadbe1151b46066c20eb2';
+
+abstract class _$ApplicationsNotifier
+    extends $AsyncNotifier<List<JobApplication>> {
+  FutureOr<List<JobApplication>> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref =
+        this.ref
+            as $Ref<AsyncValue<List<JobApplication>>, List<JobApplication>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<List<JobApplication>>,
+                List<JobApplication>
+              >,
+              AsyncValue<List<JobApplication>>,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}

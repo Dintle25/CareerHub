@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:career/main.dart';
+import 'package:career/core/prefs_provider.dart';
 import 'package:career/models/job.dart';
 import 'package:career/providers/jobs_notifier.dart';
 
@@ -66,13 +68,24 @@ void main() {
     'App shows a loading spinner, then job cards, filter chips, and the '
     'NavigationBar destinations',
     (WidgetTester tester) async {
-      // overrideWith swaps jobsNotifierProvider's real implementation for
+      // filterProvider (used by the filter chips, via
+      // job_providers.dart) reads prefsProvider synchronously in its
+      // build() - without a real SharedPreferences instance overridden
+      // here, prefsProvider's placeholder throws the moment the chip row
+      // builds. setMockInitialValues + getInstance() gives the test a
+      // real (fake-backed) SharedPreferences instance to override with,
+      // the same override pattern main.dart uses for the actual app.
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      // overrideWith swaps jobsProvider's real implementation for
       // the fake one above. Only this provider changes - everything else
       // in the tree (routing, filters, theming) behaves exactly as normal.
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            jobsNotifierProvider.overrideWith(() => _FakeJobsNotifier()),
+            jobsProvider.overrideWith(() => _FakeJobsNotifier()),
+            prefsProvider.overrideWithValue(prefs),
           ],
           child: const CareerHubApp(),
         ),
