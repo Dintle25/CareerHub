@@ -1,34 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../models/auth_state.dart';
 import '../providers/auth_notifier.dart';
 
-class LoginScreen extends ConsumerStatefulWidget {
+class LoginScreen extends HookConsumerWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() => _LoginScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Created on the first build, the same instance returned on every
+    // build after that, and disposed automatically when this widget
+    // unmounts - no dispose() override needed anywhere.
+    final emailController = useTextEditingController();
+    final passwordController = useTextEditingController();
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+    // Captures emailController/passwordController from this same build()
+    // call - no parameters needed, since it closes over the hooks above
+    // rather than being passed them.
+    void submit() {
+      ref.read(authProvider.notifier).login(
+            emailController.text.trim(),
+            passwordController.text,
+          );
+    }
 
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    ref
-        .read(authProvider.notifier)
-        .login(_emailController.text.trim(), _passwordController.text);
-  }
-
-  @override
-  Widget build(BuildContext context) {
     final authState = ref.watch(authProvider).value;
 
     final isLoading = authState is Authenticating;
@@ -61,13 +57,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Text(
                   'Sign in to continue',
                   textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                  style: textTheme.bodyMedium
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 32),
                 TextField(
-                  controller: _emailController,
+                  controller: emailController,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
@@ -77,28 +72,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
                 TextField(
-                  controller: _passwordController,
+                  controller: passwordController,
                   obscureText: true,
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
                     labelText: 'Password',
                     border: OutlineInputBorder(),
                   ),
-                  onSubmitted: (_) => _submit(),
+                  onSubmitted: (_) => submit(),
                 ),
                 if (errorMessage != null) ...[
                   const SizedBox(height: 16),
                   Text(
                     errorMessage,
                     textAlign: TextAlign.center,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.error,
-                    ),
+                    style: textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.error),
                   ),
                 ],
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: isLoading ? null : _submit,
+                  onPressed: isLoading ? null : submit,
                   child: isLoading
                       ? const SizedBox(
                           width: 18,

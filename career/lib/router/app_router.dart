@@ -1,4 +1,3 @@
-import 'package:career/screens/login_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -6,8 +5,10 @@ import '../models/auth_state.dart';
 import '../providers/auth_notifier.dart';
 import '../providers/auth_provider.dart';
 import '../screens/applications_screen.dart';
+import '../screens/apply_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/job_detail_screen.dart';
+import '../screens/login_screen.dart';
 import '../screens/saved_screen.dart';
 import '../widgets/scaffold_with_nav_bar.dart';
 
@@ -77,6 +78,19 @@ GoRouter appRouter(Ref ref) {
                       final id = state.pathParameters['id'] ?? '';
                       return JobDetailScreen(jobId: id);
                     },
+                    routes: [
+                      // 'apply' is a fixed string, matched before any
+                      // parameterised segment at the same level - it
+                      // doesn't collide with a hypothetical job whose id
+                      // literally happened to be "apply".
+                      GoRoute(
+                        path: 'apply',
+                        builder: (context, state) {
+                          final id = state.pathParameters['id']!;
+                          return ApplyScreen(jobId: id);
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

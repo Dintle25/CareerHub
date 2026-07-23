@@ -597,3 +597,74 @@ Keeping invalidation in the logout button's own code avoids this entirely.
 **What happens after:** the jobs screen has nothing stale left to show. But logging out doesn't clear the Isar
 cache automatically — only the tokens. So old cached jobs could briefly show up again for a different user later
 unless the cache is explicitly cleared too.
+
+## 3.1 ----------------------------------------------------------------------------------------------
+## Part 1: Written Decisions
+_Date: 2026-07-22_
+
+## Question 1 — The three trees and rebuild scope
+
+**Same type, same key:** keeps its RenderObject. Layout/paint only rerun if something actually changed.
+**Different type:** old element is thrown away, everything rebuilds from scratch.
+
+**Tapping a filter chip today:** the whole screen rebuilds, so the AppBar, logout button, filter row, and every
+`JobCard` all get new widget objects — even unchanged ones. Not free: Flutter still has to build and compare all
+of them, even if most don't end up needing a real repaint.
+
+**After splitting the filter row and job list out:** the screen's own `build()` runs once, at mount. Its `body`
+never changes, so it can be `const`. A `const` widget Flutter's seen before does nothing at all — no rebuild, no
+diff.
+
+## Question 2 — const short-circuit vs RepaintBoundary
+
+**const:** identical `const` values are literally the same object. Seeing one again, Flutter just checks "same as
+last time?" and stops there — no `build()`, no diff, no RenderObject touched.
+
+**RepaintBoundary:** splits off its own GPU layer. Without one, a small change can force a whole shared layer to
+redraw. With one, only that layer redraws — the rest stays cached (Flutter's layer caching). Cost: extra GPU
+memory per boundary.
+
+**Two bad spots for it:** something that changes every frame (never benefits from caching), or lots of tiny
+widgets each wrapped individually (managing many small layers can cost more than just repainting normally).
+
+## Question 3 — Hooks and controller lifecycle
+
+**Why hook order can't change:** hooks are matched by position in a list, not by name. Wrapping
+`useTextEditingController()` in an `if` that changes shifts every hook after it — the framework detects the
+mismatch and throws, crashing the widget.
+
+**Field controller vs hook controller:** a field-based controller only gets disposed if you remember to do it
+yourself — forget, and it leaks forever. `useTextEditingController()` disposes itself automatically as part of the
+hook's own lifecycle.
+
+**An un-memoized `GlobalKey`:** a new key every rebuild makes Flutter think it's a whole new widget, so it drops
+the old `FormBuilder` and mounts an empty one — the form keeps clearing itself.
+
+## Question 4 — FormBuilder and cross-field validation
+
+**Why `save()` runs before `validate()`:** validators only read saved values, not the live screen. Validating
+first would check stale data, so something like a "date must be in the future" check could pass or fail wrongly.
+
+**Why `required()` must be first:** `compose()` stops at the first failure. If `minLength(50)` runs before
+`required()` on an empty field, it checks the length of nothing — a confusing error instead of "required."
+
+**Optional URL field, three cases:** empty is valid, a real URL is valid, non-empty-but-not-a-URL is invalid.
+`FormBuilderValidators.url()` alone treats empty as invalid — wrong. Needs a guard that returns valid immediately
+when empty, and only checks the URL when something's actually typed.
+
+Part 3 — Widget Extraction and const
+
+Baseline: not captured — we made the code change before measuring the "before" numbers, so there's no real baseline to compare against.
+
+What we did: split home_screen.dart into two small pieces — _FilterChips and _JobList — each with a const constructor. The main screen no longer watches the filter or the jobs list at all, so it has nothing to react to when a filter chip is tapped.
+
+What we measured (tapping a filter chip 3 times, alternating with "All"):
+
+|Widget       |	Rebuilds |
+|-------------|------------|
+|_FilterChips |	3        |
+|_JobList	  |   3        |
+|HomeScreen	  |   1        |
+|JobCard	     |   13       |
+
+_FilterChips and _JobList match what was expected. HomeScreen's 1 is just from it appearing once, not from any of the taps. JobCard's 13 is higher than expected, but that's because switching filters actually shows different jobs each time — new cards showing up for the first time isn't wasted work, it's just new content.
