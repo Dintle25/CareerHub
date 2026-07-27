@@ -156,10 +156,10 @@ class JobsRepository {
   }
 
   // Schema -> domain. Kept as its own private method (not inlined at the
-  // call site), per Part 5.3 - delegates to the extension in job_cache.dart
+  // call site), delegates to the extension in job_cache.dart
   // so the actual field mapping lives in exactly one place.
   Job _jobFromEntry(JobCacheEntry entry) => entry.toJob();
 
-  // Domain -> schema. Same reasoning as above, per Part 5.4.
+  // Domain -> schema. Same reasoning as above,
   JobCacheEntry _entryFromJob(Job job) => job.toCacheEntry();
 }

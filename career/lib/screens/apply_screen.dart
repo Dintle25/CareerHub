@@ -19,30 +19,57 @@ class ApplyScreen extends HookConsumerWidget {
     // whole form. useMemoized keeps the same key across rebuilds.
     final formKey = useMemoized(() => GlobalKey<FormBuilderState>());
 
-    // ref.read, not ref.watch: the logged-in user's email won't change
-    // while this screen is open, so there's nothing here worth
-    // subscribing to.
-    final authState = ref.read(authProvider).value;
-    final userEmail = authState is Authenticated ? authState.user.email : '';
+    // Wait for authProvider to actually resolve before building the form
+    // at all - FormBuilderTextField's initialValue is only applied once,
+    // the moment the field is first created. Building the form early
+    // (while auth is still loading) would bake in an empty email
+    // permanently, since a later rebuild with the real email doesn't
+    // retroactively update an already-created field's initial value.
+    final authAsync = ref.watch(authProvider);
 
-    void submit() {
-      final isValid = formKey.currentState!.saveAndValidate();
-      if (!isValid) return;
+    return authAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, stackTrace) => const Scaffold(
+        body: Center(child: Text('Something went wrong.')),
+      ),
+      data: (authState) {
+        final userEmail =
+            authState is Authenticated ? authState.user.email : '';
 
-      // ignore: unused_local_variable
-      final values = formKey.currentState!.value;
-      // NOTE: this screen validates and collects the form's values, per
-      // this assignment's Part 7 scope - it doesn't yet call the real
-      // applications API (that's the existing quick-apply flow, still
-      // wired to POST /v1/applications). Wiring `values` into a real
-      // submission is a natural next step, not part of this part.
+        return _ApplyForm(formKey: formKey, userEmail: userEmail);
+      },
+    );
+  }
+}
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Application submitted!')),
-      );
-      Navigator.of(context).pop();
-    }
+class _ApplyForm extends StatelessWidget {
+  final GlobalKey<FormBuilderState> formKey;
+  final String userEmail;
 
+  const _ApplyForm({required this.formKey, required this.userEmail});
+
+  void _submit(BuildContext context) {
+    final isValid = formKey.currentState!.saveAndValidate();
+    if (!isValid) return;
+
+    // ignore: unused_local_variable
+    final values = formKey.currentState!.value;
+    // NOTE: this screen validates and collects the form's values, per
+    // this assignment's Part 7 scope - it doesn't yet call the real
+    // applications API (that's the existing quick-apply flow, still
+    // wired to POST /v1/applications). Wiring `values` into a real
+    // submission is a natural next step, not part of this part.
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Application submitted!')),
+    );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Apply for this job')),
       body: SingleChildScrollView(
@@ -59,8 +86,13 @@ class ApplyScreen extends HookConsumerWidget {
                   border: OutlineInputBorder(),
                 ),
                 validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.required(),
-                  FormBuilderValidators.minLength(2),
+                  FormBuilderValidators.required(
+                    errorText: 'This field is required.',
+                  ),
+                  FormBuilderValidators.minLength(
+                    2,
+                    errorText: 'Must be at least 2 characters.',
+                  ),
                 ]),
               ),
               const SizedBox(height: 16),
@@ -73,7 +105,9 @@ class ApplyScreen extends HookConsumerWidget {
                   border: OutlineInputBorder(),
                 ),
                 validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.required(),
+                  FormBuilderValidators.required(
+                    errorText: 'This field is required.',
+                  ),
                   FormBuilderValidators.email(),
                 ]),
               ),
@@ -88,8 +122,13 @@ class ApplyScreen extends HookConsumerWidget {
                   alignLabelWithHint: true,
                 ),
                 validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.required(),
-                  FormBuilderValidators.minLength(50),
+                  FormBuilderValidators.required(
+                    errorText: 'This field is required.',
+                  ),
+                  FormBuilderValidators.minLength(
+                    50,
+                    errorText: 'Must be at least 50 characters.',
+                  ),
                 ]),
               ),
               const SizedBox(height: 16),
@@ -106,7 +145,9 @@ class ApplyScreen extends HookConsumerWidget {
                 // give a clearer "this field is required" message before
                 // falling through to the parsing check.
                 validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.required(),
+                  FormBuilderValidators.required(
+                    errorText: 'This field is required.',
+                  ),
                   (value) {
                     final parsed = int.tryParse(value ?? '');
                     if (parsed == null || parsed < 0) {
@@ -125,7 +166,9 @@ class ApplyScreen extends HookConsumerWidget {
                   border: OutlineInputBorder(),
                 ),
                 validator: FormBuilderValidators.compose([
-                  FormBuilderValidators.required(),
+                  FormBuilderValidators.required(
+                    errorText: 'This field is required.',
+                  ),
                   (value) {
                     if (value == null) return null;
                     // Truncate both to midnight, so picking today counts
@@ -165,7 +208,9 @@ class ApplyScreen extends HookConsumerWidget {
                 // URL, so the empty check has to come first, inline.
                 validator: (value) {
                   if (value == null || value.isEmpty) return null;
-                  return FormBuilderValidators.url()(value);
+                  return FormBuilderValidators.url(
+                    errorText: 'Enter a valid URL.',
+                  )(value);
                 },
               ),
               const SizedBox(height: 16),
@@ -183,7 +228,7 @@ class ApplyScreen extends HookConsumerWidget {
               ),
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: submit,
+                onPressed: () => _submit(context),
                 child: const Text('Submit Application'),
               ),
             ],

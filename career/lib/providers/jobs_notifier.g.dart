@@ -20,7 +20,7 @@ final class JobsNotifierProvider
         argument: null,
         retry: null,
         name: r'jobsProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -33,7 +33,7 @@ final class JobsNotifierProvider
   JobsNotifier create() => JobsNotifier();
 }
 
-String _$jobsNotifierHash() => r'26f33104f1a14a8d0bcafca14be35a6aac07debd';
+String _$jobsNotifierHash() => r'c79bc7d503f6b467f42fc89da1d241b3d9e7df69';
 
 abstract class _$JobsNotifier extends $AsyncNotifier<List<Job>> {
   FutureOr<List<Job>> build();

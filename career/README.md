@@ -668,3 +668,61 @@ What we measured (tapping a filter chip 3 times, alternating with "All"):
 |JobCard	     |   13       |
 
 _FilterChips and _JobList match what was expected. HomeScreen's 1 is just from it appearing once, not from any of the taps. JobCard's 13 is higher than expected, but that's because switching filters actually shows different jobs each time — new cards showing up for the first time isn't wasted work, it's just new content.
+
+## 3.2 ----------------------------------------------------------------------------------------------------
+# Part 1: Written Decisions
+_Date: 2026-07-23_
+
+## Question 1 — Two mocking styles
+
+**What subclass-override misses:** it only shows the final result, not how the code got there. If `build()`
+accidentally calls `getJobs()` twice but gets the same data back both times, the test still looks fine — nothing
+catches the extra call. `mocktail`'s `verify()` can check "was this called exactly once?" and would catch it.
+
+**When to use each:** subclass-override for testing a screen — does it show the right thing? Mocktail for
+testing the notifier itself — did it call the right things, correctly?
+
+**Why not mix mocktail into widget tests:** a widget test already checks "does the screen look right." Also
+checking "was this method called N times" mixes two different questions into one test.
+
+## Question 2 — ProviderContainer and loading states
+
+**Reading right away vs after waiting:** right after creating the container, reading the provider gives
+`AsyncLoading` — nothing's finished yet. After awaiting its future, reading it again gives the real result
+(`AsyncData`, or `AsyncError` if it failed).
+
+**If `build()` throws:** the future fails instead of completing. Reading the provider afterward gives
+`AsyncError`, holding that exception.
+
+**Skipping cleanup between tests:** things like a connectivity listener keep running forever if never cleaned up.
+Across dozens of tests, that piles up in memory, test after test.
+
+## Question 3 — Widget tests vs Patrol
+
+**Why date pickers break widget tests:** tapping the field opens a calendar overlay whose layout depends on
+today's date and screen size. A test that taps a fixed spot breaks the moment the date or screen size changes.
+
+**What Patrol can do instead:** it runs on the real app on a real device, so it can reliably find things and even
+reach things outside Flutter entirely — like OS permission popups. Flutter's own test engine can't see those at
+all, since the OS draws them, not Flutter.
+
+**Where the line falls in `ApplyScreen`:** the start date field needs Patrol, since it opens that calendar
+overlay. Every other field (name, email, cover letter, experience, URL, checkbox) is just typing or a tap — a
+widget test is enough. The rule: if it opens something whose layout depends on date or screen size, it needs
+Patrol; plain typing or tapping doesn't.
+
+## Question 4 — What a test actually proves
+
+**What `expect(result, isNotNull)` still misses, even with high coverage:**
+1. Whether the result is actually *correct*, not just non-null.
+2. Whether loading happened properly before the result showed up.
+3. Whether a failure case works at all — this only tests success.
+
+**Implementation detail vs behaviour:** an implementation-detail test checks *how* the code works internally
+(e.g. does it use `ref.read` or `ref.watch`) and breaks if that changes, even if nothing looks different to the
+user. A behaviour test checks the *result* — does the shown job list match what came back — and survives any
+internal rewrite.
+
+**Why Patrol alone isn't enough:** unit tests are fast and can cheaply check lots of small edge cases that would
+be painful to test one-by-one as full app flows. Patrol alone would miss small logic bugs. On the other side,
+Patrol catches real device/OS problems a unit test never touches at all.

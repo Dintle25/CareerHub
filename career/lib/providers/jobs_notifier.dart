@@ -5,7 +5,15 @@ import '../models/job.dart';
 
 part 'jobs_notifier.g.dart';
 
-@riverpod
+// keepAlive: true, not the default autoDispose - this matches the app's
+// own design: the cached job list is meant to persist for the app's
+// lifetime, not get thrown away the instant nothing happens to be
+// watching it for a moment (e.g. during navigation). This also avoids a
+// genuine Riverpod rough edge where an autoDispose provider that throws
+// during its very first build can race against disposal when nothing
+// has an active, persistent subscription yet - exactly the situation a
+// bare ProviderContainer in a unit test is in.
+@Riverpod(keepAlive: true)
 class JobsNotifier extends _$JobsNotifier {
   @override
   Future<List<Job>> build() async {
