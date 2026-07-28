@@ -1,0 +1,62 @@
+name: Release
+
+# Push to main ONLY - never pull_request. This is a release pipeline,
+# not a quality gate - it
+# produces a real build artifact, so it only runs once code has actually
+# landed on main, after the quality gate has already passed on that PR.
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Written from a secret via an env var, not interpolated directly
+      # into the run script string - keeps raw secret content out of the
+      # shell command text itself.
+      - name: Write production config
+        env:
+          CONFIG_PROD_JSON: ${{ secrets.CONFIG_PROD_JSON }}
+        run: printf '%s' "$CONFIG_PROD_JSON" > config.prod.json
+
+      - name: Analyze
+        run: flutter analyze
+
+      # Tests must never run against the real production API - the dev
+      # config is written fresh, right before this step, specifically so
+      # flutter test only ever talks to the dev URL.
+      - name: Write dev config for tests
+        env:
+          CONFIG_DEV_JSON: ${{ secrets.CONFIG_DEV_JSON }}
+        run: printf '%s' "$CONFIG_DEV_JSON" > config.dev.json
+
+      - name: Run tests against dev config
+        run: flutter test --dart-define-from-file=config.dev.json
+
+      - name: Build release App Bundle
+        run: |
+          flutter build appbundle \
+            --release \
+            --dart-define-from-file=config.prod.json
+
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30

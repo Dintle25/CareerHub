@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:isar_community/isar.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../config/app_config.dart';
 import '../core/isar_provider.dart';
 import '../models/job.dart';
 import '../providers/auth_provider.dart';
@@ -16,23 +17,20 @@ part 'jobs_repository.g.dart';
 Dio dio(Ref ref) {
   final dio = Dio(
     BaseOptions(
-      // 10.0.2.2 is the Android emulator's alias for the host machine's
-      // localhost. A real device, iOS simulator, or CI runner needs a
-      // different address - that's exactly why this is overridable at
-      // build/run time instead of hardcoded:
-      //   flutter run --dart-define=API_BASE_URL=http://192.168.x.x:5000/api
-      baseUrl: const String.fromEnvironment(
-        'API_BASE_URL',
-        defaultValue: 'http://10.0.2.2:5000/api',
-      ),
+      baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
     ),
   );
 
-  // Every request and response prints to the terminal - this is how we'll
-  // confirm the real JSON shape (and fix job_dto.dart if it's wrong).
-  dio.interceptors.add(LogInterceptor(requestBody: true, responseBody: true));
+  // Request/response bodies only log in dev - a prod build printing
+  // application data (names, emails, cover letters) to the device log
+  // would be a real privacy leak, not just noisy output.
+  if (AppConfig.environment == 'dev') {
+    dio.interceptors.add(
+      LogInterceptor(requestBody: true, responseBody: true),
+    );
+  }
 
   // A second, separate Dio - plain, no interceptors - used only by
   // AuthInterceptor to retry a request after a token refresh. It must not
@@ -40,10 +38,7 @@ Dio dio(Ref ref) {
   // interceptor and could loop.
   final retryDio = Dio(
     BaseOptions(
-      baseUrl: const String.fromEnvironment(
-        'API_BASE_URL',
-        defaultValue: 'http://10.0.2.2:5000/api',
-      ),
+      baseUrl: AppConfig.apiBaseUrl,
     ),
   );
 
@@ -124,21 +119,29 @@ class JobsRepository {
     }
   }
 
-  // A human-readable message for each kind of DioException, instead of
-  // showing the raw exception (which would be a technical stack trace to
-  // a job seeker, not something they can act on).
+  // Maps to a specific, user-actionable message based on status code
+  // first, then exception type for network-level failures with no
+  // status code at all (nothing ever reached the server).
   String _messageForDioException(DioException e) {
-    return switch (e.type) {
-      DioExceptionType.connectionTimeout ||
-      DioExceptionType.sendTimeout ||
-      DioExceptionType.receiveTimeout =>
-        'The server took too long to respond. Check your connection and try again.',
-      DioExceptionType.connectionError =>
-        "Couldn't reach the server. Check your connection and try again.",
-      DioExceptionType.badResponse =>
-        'The server returned an unexpected response (${e.response?.statusCode}).',
-      DioExceptionType.cancel => 'The request was cancelled.',
-      _ => 'Something went wrong while loading jobs.',
+    final statusCode = e.response?.statusCode;
+
+    if (statusCode == null) {
+      return switch (e.type) {
+        DioExceptionType.connectionError =>
+          "Couldn't reach the server. Check your connection and try again.",
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.receiveTimeout =>
+          'The connection timed out. Check your connection and try again.',
+        DioExceptionType.cancel => 'The request was cancelled.',
+        _ => 'Something went wrong while loading jobs.',
+      };
+    }
+
+    return switch (statusCode) {
+      401 => 'Your session has expired. Please log in again.',
+      404 => 'No jobs were found.',
+      503 => 'The server is temporarily unavailable. Please try again shortly.',
+      _ => 'Something went wrong while loading jobs (error $statusCode).',
     };
   }
 
@@ -156,10 +159,10 @@ class JobsRepository {
   }
 
   // Schema -> domain. Kept as its own private method (not inlined at the
-  // call site), delegates to the extension in job_cache.dart
+  // call site), per Part 5.3 - delegates to the extension in job_cache.dart
   // so the actual field mapping lives in exactly one place.
   Job _jobFromEntry(JobCacheEntry entry) => entry.toJob();
 
-  // Domain -> schema. Same reasoning as above,
+  // Domain -> schema. Same reasoning as above, per Part 5.4.
   JobCacheEntry _entryFromJob(Job job) => job.toCacheEntry();
 }

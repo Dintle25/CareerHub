@@ -23,9 +23,8 @@ class JobDetailScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Job Details')),
       body: jobsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _ErrorState(
-          onRetry: () => ref.invalidate(jobsProvider),
-        ),
+        error: (error, stackTrace) =>
+            _ErrorState(onRetry: () => ref.invalidate(jobsProvider)),
         data: (jobs) {
           final matches = jobs.where((job) => job.id == jobId);
           if (matches.isEmpty) {
@@ -97,10 +96,9 @@ class _JobDetailBody extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     job.description!,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
-                        ?.copyWith(height: 1.5),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.5),
                   ),
                 ],
                 const SizedBox(height: 28),
@@ -142,8 +140,8 @@ class _ApplySection extends StatelessWidget {
               child: Text(
                 "This job is closed - you can't apply.",
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onErrorContainer,
-                    ),
+                  color: colorScheme.onErrorContainer,
+                ),
               ),
             ),
           ],
@@ -155,9 +153,7 @@ class _ApplySection extends StatelessWidget {
       width: double.infinity,
       height: 48,
       child: FilledButton.icon(
-        // Route-based navigation to the full ApplyScreen (Assignment 3.1,
-        // Part 7), replacing the earlier quick-apply dialog - the real
-        // form needs its own screen, not a popup.
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
         onPressed: () => context.push('/jobs/${job.id}/apply'),
         icon: const Icon(Icons.send_outlined),
         label: const Text('Apply for this job'),
@@ -215,8 +211,9 @@ class _HeaderSection extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       job.company,
-                      style: textTheme.titleMedium
-                          ?.copyWith(color: colorScheme.onSurfaceVariant),
+                      style: textTheme.titleMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -259,8 +256,9 @@ class _SalaryHighlight extends StatelessWidget {
             children: [
               Text(
                 'Salary',
-                style: textTheme.labelSmall
-                    ?.copyWith(color: colorScheme.onSurfaceVariant),
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
               Text(
                 job.displaySalary,
@@ -315,8 +313,9 @@ class _InfoTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: textTheme.labelSmall
-                      ?.copyWith(color: colorScheme.onSurfaceVariant),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 Text(
                   value,

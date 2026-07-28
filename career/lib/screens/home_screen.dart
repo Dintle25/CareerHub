@@ -36,8 +36,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // read, not watch: grab the current value once to seed the controller.
     // This widget doesn't need to rebuild just because the query changes -
     // the controller already displays whatever the user typed.
-    _searchController =
-        TextEditingController(text: ref.read(searchQueryProvider));
+    _searchController = TextEditingController(
+      text: ref.read(searchQueryProvider),
+    );
   }
 
   @override
@@ -59,7 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actions: [
           IconButton(
             tooltip: 'Log out',
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout, semanticLabel: 'Log out'),
             onPressed: () {
               // Invalidate every user-specific data provider BEFORE
               // calling logout() - this way the app controls exactly
@@ -135,10 +136,9 @@ class _OfflineBanner extends StatelessWidget {
           Expanded(
             child: Text(
               "You're offline - showing cached jobs.",
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: colorScheme.onErrorContainer),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.onErrorContainer,
+              ),
             ),
           ),
         ],
@@ -293,10 +293,9 @@ class _SortToggle extends ConsumerWidget {
           const SizedBox(width: 6),
           Text(
             'Sort:',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: colorScheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(width: 8),
           ChoiceChip(
@@ -351,9 +350,8 @@ class _JobList extends ConsumerWidget {
 
     return visibleJobsAsync.when(
       loading: () => const JobsShimmer(),
-      error: (error, stackTrace) => _ErrorState(
-        onRetry: () => ref.invalidate(jobsProvider),
-      ),
+      error: (error, stackTrace) =>
+          _ErrorState(onRetry: () => ref.invalidate(jobsProvider)),
       data: (jobs) {
         if (jobs.isEmpty) {
           return const _EmptyState();
@@ -371,8 +369,7 @@ class _JobList extends ConsumerWidget {
               return RepaintBoundary(
                 child: GridView.builder(
                   padding: const EdgeInsets.all(8),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     childAspectRatio: 1.75,
                     crossAxisSpacing: 8,

@@ -101,7 +101,7 @@ class ApplicationsRepository {
       return Success(applications);
     } on DioException catch (e) {
       return Failure(
-        _messageForDioException(e),
+        _messageForApplicationsFetch(e),
         statusCode: e.response?.statusCode,
       );
     } catch (e) {
@@ -109,18 +109,51 @@ class ApplicationsRepository {
     }
   }
 
-  String _messageForDioException(DioException e) {
+  // Shared network-level fallback - used when nothing reached the server
+  // at all (no status code exists to check).
+  String _messageForNetworkFailure(DioException e) {
     return switch (e.type) {
-      DioExceptionType.connectionTimeout ||
-      DioExceptionType.sendTimeout ||
-      DioExceptionType.receiveTimeout =>
-        'The server took too long to respond. Check your connection and try again.',
       DioExceptionType.connectionError =>
         "Couldn't reach the server. Check your connection and try again.",
-      DioExceptionType.badResponse =>
-        'The server returned an unexpected response (${e.response?.statusCode}).',
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.receiveTimeout =>
+        'The connection timed out. Check your connection and try again.',
       DioExceptionType.cancel => 'The request was cancelled.',
-      _ => 'Something went wrong while loading applications.',
+      _ => 'Something went wrong. Please try again.',
+    };
+  }
+
+  // A plain fetch - only the generic network-failure/status-code fallback
+  // applies here, none of submitApplication()'s submission-specific cases
+  // (409/422 only make sense for an actual submission attempt).
+  String _messageForApplicationsFetch(DioException e) {
+    final statusCode = e.response?.statusCode;
+    if (statusCode == null) return _messageForNetworkFailure(e);
+
+    return switch (statusCode) {
+      401 => 'Your session has expired. Please log in again.',
+      503 =>
+        'The server is temporarily unavailable. Please try again shortly.',
+      _ =>
+        'Something went wrong while loading applications (error $statusCode).',
+    };
+  }
+
+  // The full set of submission-specific mappings.
+  String _messageForSubmitApplication(DioException e) {
+    final statusCode = e.response?.statusCode;
+    if (statusCode == null) return _messageForNetworkFailure(e);
+
+    return switch (statusCode) {
+      400 =>
+        'This application contains invalid data. Please check your entries.',
+      401 => 'Your session has expired. Please log in again.',
+      409 => 'You have already applied for this position.',
+      422 => 'This listing is no longer accepting applications.',
+      503 =>
+        'The server is temporarily unavailable. Please try again shortly.',
+      _ =>
+        'Something went wrong while submitting your application (error $statusCode).',
     };
   }
 
@@ -157,7 +190,7 @@ class ApplicationsRepository {
       return const Success(null);
     } on DioException catch (e) {
       return Failure(
-        _messageForDioException(e),
+        _messageForSubmitApplication(e),
         statusCode: e.response?.statusCode,
       );
     } catch (e) {

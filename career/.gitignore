@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Environment configuration - contains API URLs and settings, never commit
+config.dev.json
+config.prod.json

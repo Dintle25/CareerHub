@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../data/api_result.dart';
 import '../data/applications_repository.dart';
+import '../data/auth_repository.dart';
 import '../models/job_application.dart';
 
 part 'applications_notifier.g.dart';
@@ -9,7 +10,10 @@ part 'applications_notifier.g.dart';
 class ApplicationsNotifier extends _$ApplicationsNotifier {
   @override
   Future<List<JobApplication>> build() async {
+    // Both read before any await - capturing what's needed right away,
+    // per Part 5, rather than reading them mid-flow.
     final repository = ref.read(applicationsRepositoryProvider);
+    final authRepository = ref.read(authRepositoryProvider);
 
     // Cache first: if there's anything on disk, show it immediately so
     // the UI responds before the network call even starts.
@@ -19,6 +23,20 @@ class ApplicationsNotifier extends _$ApplicationsNotifier {
     }
 
     final result = await repository.fetchAndCacheApplications();
+
+    // Checked before the general Failure case - a 401 means the session
+    // itself is gone, not just this one request; showing cached data or
+    // a generic error message would be wrong either way, since the real
+    // problem is the user needs to log in again.
+    if (result case Failure(statusCode: 401)) {
+      await authRepository.logout();
+      // Throwing here - not just returning cached data - is what puts
+      // this provider into AsyncError briefly. That state change is what
+      // authStateListenableProvider reacts to, which is what makes
+      // GoRouter's redirect fire and send the user to /login before any
+      // error widget has a chance to actually render.
+      throw Exception('Your session has expired. Please log in again.');
+    }
 
     return switch (result) {
       Success(:final data) => data,
@@ -52,6 +70,7 @@ class ApplicationsNotifier extends _$ApplicationsNotifier {
     required int noticePeriodWeeks,
   }) async {
     final repository = ref.read(applicationsRepositoryProvider);
+    final authRepository = ref.read(authRepositoryProvider);
     final result = await repository.submitApplication(
       jobId: jobId,
       fullName: fullName,
@@ -64,8 +83,26 @@ class ApplicationsNotifier extends _$ApplicationsNotifier {
       noticePeriodWeeks: noticePeriodWeeks,
     );
 
+    // Unlike build(), this isn't a case where throwing helps - nothing is
+    // watching apply()'s return value the way build()'s AsyncValue state
+    // is watched, so there's no "AsyncError briefly" trick to exploit
+    // here. Calling logout() is what actually matters: it flips auth
+    // state to Unauthenticated on its own, which is what
+    // authStateListenableProvider reacts to and what makes the router
+    // redirect fire - independent of whatever apply() itself returns.
+    if (result case Failure(statusCode: 401)) {
+      await authRepository.logout();
+      return result;
+    }
+
     if (result is Success<void>) {
-       refresh();
+      // Not awaited: the caller (the Apply dialog) only needs to know the
+      // submission itself succeeded, right now - it shouldn't have to
+      // wait for a full list refresh (which also re-fetches every job to
+      // rebuild the title/company lookup) just to close and show a
+      // success message. The list catches up shortly after, in the
+      // background.
+      refresh();
     }
 
     return result;

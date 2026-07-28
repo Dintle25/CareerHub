@@ -726,3 +726,144 @@ internal rewrite.
 **Why Patrol alone isn't enough:** unit tests are fast and can cheaply check lots of small edge cases that would
 be painful to test one-by-one as full app flows. Patrol alone would miss small logic bugs. On the other side,
 Patrol catches real device/OS problems a unit test never touches at all.
+
+## 3.3 ----------------------------------------------------------------------------------------------
+# Part 1: Written Decisions
+_Date: 2026-07-27_
+
+## Question 1 — Compile-time config and security
+
+**Bundled config file vs compile-time constant:** an APK is just a zip file — anyone can unzip it with a basic
+decompiling tool and read a bundled JSON config in plain text. A `String.fromEnvironment` value gets baked
+directly into the compiled code instead, with no separate readable file to just open.
+
+**The QA accident:** using the production config by mistake creates real test data inside the real system — a
+data contamination problem. `--dart-define-from-file` helps because the config used is written into the CI
+script itself, visible and reviewable — a manual run has no such record, so mistakes go unnoticed. The extra CI
+fix: make the pipeline refuse to run against production unless explicitly allowed.
+
+## Question 2 — HTTP status codes and the 409 case
+
+- **201:** success — go to confirmation.
+- **400:** their mistake — show the field errors, let them fix it.
+- **401:** session's dead — send them to login.
+- **409 (already applied):** not fixable by retrying — tell them clearly, show their existing application.
+- **422 (listing closed):** also not their fault — tell them it closed, send them back to the list.
+
+**Why 409 as a generic error is a product failure:** the user already succeeded earlier. A scary "something went
+wrong" message for something that isn't broken confuses people who did nothing wrong.
+
+**Null status vs 503:** null means no response arrived at all (timeout, connection error) — check your
+connection, retry is fine. 503 means the server responded but is struggling — not their fault, retrying isn't
+guaranteed to help since the problem's on the server's side.
+
+## Question 3 — WebSockets vs polling
+
+- **30s polling:** cheap, but up to 30s delay.
+- **5s polling:** costly (constant requests, most finding nothing new), faster updates.
+- **WebSocket:** one open connection, near-instant updates, but has to stay alive.
+
+**What to build first:** 30-second polling — simplest, and status changes aren't urgent enough to need instant
+updates. Simplest option that's good enough wins for a first release.
+
+**The tunnel scenario:** the connection genuinely drops with no signal. SignalR's auto-reconnect handles retrying
+on its own. During the outage the screen just shows stale, unchanged statuses. Once reconnected, the three
+missed changes were never delivered live — the app needs to re-fetch the current full list on reconnect, not just
+resume listening, or those changes never show up.
+
+## Question 4 — The two error surfaces
+
+**`FlutterError.onError`** catches Flutter's own rendering errors — e.g. a widget's `build()` crashing on an
+unexpectedly null value. **`runZonedGuarded`** catches uncaught async Dart errors outside rendering — e.g. a
+background token refresh throwing with nothing to catch it. Each only sees its own kind of error.
+
+**Why swapping dev/production crash behaviour is harmful:** forwarding every crash in development floods the
+real reporting service with test noise. Only printing in production means real users' crashes are never actually
+seen by anyone.
+
+**Why this must be a compile-time constant:** a value stored in SharedPreferences could be missing or wrong on
+some device, silently making production behave like dev. A compile-time constant can't drift wrong later.
+
+# ------------------------------------------------------------------------------------------------
+# Release Pipeline
+
+.github/workflows/release.yml builds a release Android App Bundle on every push to main, after the quality gate (flutter_test.yml) has already passed on that code. It's a separate job from the test workflow — one checks quality, the other produces an artifact — and only the release workflow triggers on push, never on pull_request.
+
+The signing gap: the .aab this workflow produces is unsigned. The Play Store requires every release build to be signed with a real release keystore before it can be uploaded. Two pieces of information would need to be added as GitHub secrets to close this gap:
+
+The keystore file itself, base64-encoded — a .jks/.keystore file is binary, and GitHub secrets only store text, so the file gets base64-encoded first, stored as a secret (e.g. RELEASE_KEYSTORE_BASE64), and decoded back to a real file inside the workflow before the build step (e.g. echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks).
+The keystore credentials — the store password, key alias, and key password (e.g. RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD), stored as separate secrets.
+
+Where these get consumed: in android/app/build.gradle.kts, inside a signingConfigs { release { ... } } block, which reads the keystore file path and the three credential values (usually via Gradle properties passed in as -P flags from the workflow, or read from environment variables at build time) and attaches that signing config to the release build type. This isn't implemented yet — it's the next step after this assignment, once a real release keystore actually exists for this app.
+
+Step 3.4: this repository is not currently connected to a remote GitHub repo, so the workflows can't be observed running in the Actions tab. flutter analyze and flutter test have been run locally (see Parts 1-2 of this document) and both pass, which is what these workflow steps would run in CI.
+
+# Part 4 — HTTP Status Code Handling
+
+Audit (Step 4.1): both repositories previously mapped errors by DioExceptionType only, not by status code — e.g. any badResponse (400, 401, 404, 409, 422, 503, anything) all produced the same generic message: "The server returned an unexpected response ($statusCode)." Neither file had any status-code-specific branching at all, and neither returned a raw e.message, but both were clear candidates for replacement per the brief.
+
+getJob(id) doesn't exist in this project — JobsRepository only has getJobs() (the full list) and getCachedJobs(). JobDetailScreen finds a single job by filtering the already-fetched list client-side, so there's no separate single-job network call with its own catch block to update.
+
+# -----------------------------------------------------------------------------------------------
+
+app-release.apk (total compressed)                                         22 MB
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  META-INF/
+    androidx                                                                3 KB
+  assets/
+    flutter_assets                                                        125 KB
+  classes.dex                                                             604 KB
+  lib/
+    arm64-v8a                                                              19 MB
+    Dart AOT symbols accounted decompressed size                            6 MB
+      package:flutter                                                       3 MB
+      dart:mixin_deduplication                                            378 KB
+      dart:core                                                           291 KB
+      dart:ui                                                             216 KB
+      dart:typed_data                                                     185 KB
+      dart:async                                                          135 KB
+      package:career                                                      121 KB
+      dart:io                                                             106 KB
+      package:riverpod                                                    104 KB
+      package:go_router                                                    90 KB
+      dart:collection                                                      82 KB
+      dart:convert                                                         74 KB
+      package:material_color_utilities                                     71 KB
+      package:isar_community                                               58 KB
+      package:dio                                                          48 KB
+      package:source_span                                                  42 KB
+      package:vector_math/
+        vector_math_64.dart                                                36 KB
+      package:characters                                                   35 KB
+      package:flutter_form_builder                                         26 KB
+      package:path                                                         26 KB
+    armeabi-v7a                                                           897 KB
+    x86_64                                                                  1 MB
+  kotlin/
+    collections                                                             2 KB
+    concurrent                                                              1 KB
+    kotlin.kotlin_builtins                                                  5 KB
+    ranges                                                                  1 KB
+    reflect                                                                 1 KB
+  AndroidManifest.xml                                                       2 KB
+  res/
+    1I.9.png                                                                2 KB
+    1J.9.png                                                                2 KB
+    G2.9.png                                                                1 KB
+    IX.9.png                                                                2 KB
+    KL.png                                                                  1 KB
+    Li.9.png                                                                2 KB
+    MF.9.png                                                                3 KB
+    NA.9.png                                                                2 KB
+    bn.png                                                                  1 KB
+    color-v23                                                               2 KB
+    dO.xml                                                                  1 KB
+    gK.png                                                                  2 KB
+    h7.9.png                                                                1 KB
+    io.9.png                                                                1 KB
+    nf.png                                                                  1 KB
+    o-.png                                                                  1 KB
+    qD.9.png                                                                3 KB
+    rj.9.png                                                                1 KB
+    zV.9.png                                                                2 KB
+  resources.arsc                                                          142 KB
